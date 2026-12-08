@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>ALIAS mockups</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1160px;height:780px;overflow:hidden}
+.win{width:1160px;height:780px;display:flex;flex-direction:column;gap:14px;padding:18px}
+.head{display:flex;align-items:center;gap:14px}
+.name{font-size:34px;letter-spacing:.04em}
+.preset{display:flex;align-items:center;gap:0;flex:1;max-width:420px}
+.preset span{flex:1;text-align:center}
+.sp{flex:1}
+.seg{display:flex}
+.corr{flex:1;position:relative}
+.groups{display:flex;gap:14px;height:305px}
+.group{display:flex;flex-direction:column;gap:10px;padding:12px 14px}
+.gt{font-size:13px;letter-spacing:.14em}
+.ctrls{display:flex;flex-wrap:wrap;gap:12px 14px}
+.c{width:84px;display:flex;flex-direction:column;align-items:center;gap:5px}
+.c .l{font-size:12px;letter-spacing:.06em}
+.c .v{font-size:13px}
+svg{display:block}
+
+/* ===== A: MOIRE — black/white op-art, heavy grotesk, one red ===== */
+.A{background:#fff;color:#000;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
+.A .name{font-weight:900;font-size:44px;letter-spacing:-.02em}
+.A .preset{border:3px solid #000;height:42px;font-weight:700;font-size:16px}
+.A .preset b{width:40px;text-align:center;font-size:20px;border-right:3px solid #000;line-height:36px}
+.A .preset b:last-child{border-right:0;border-left:3px solid #000}
+.A .btn{border:3px solid #000;padding:8px 12px;font-weight:700;font-size:14px}
+.A .seg .btn+.btn{border-left:0}
+.A .on{background:#000;color:#fff}
+.A .red{background:#ff2a1a;color:#fff;border-color:#ff2a1a}
+.A .corr{border:3px solid #000}
+.A .group{border-top:6px solid #000;padding:10px 0 0}
+.A .gt{font-weight:900;font-size:15px}
+.A .c .l{font-weight:700}
+.A .c .v{font-weight:700;border-bottom:3px solid #000;width:76px;text-align:center;padding-bottom:2px}
+
+/* ===== B: LCD — 90s sampler screen, chunky pixels ===== */
+.B{background:#2b2d2a;color:#d7dccb;font-family:Menlo,ui-monospace,monospace}
+.B .name{font-weight:700;color:#d7dccb;font-size:28px;letter-spacing:.22em}
+.B .preset{background:#a9b58f;color:#1d2414;height:40px;font-weight:700;font-size:16px;border-radius:3px;box-shadow:inset 0 0 0 2px #1d2414}
+.B .preset b{width:36px;text-align:center}
+.B .btn{background:#3b3e39;border:1px solid #5a5e55;color:#d7dccb;padding:8px 11px;font-size:13px;border-radius:3px}
+.B .on{background:#a9b58f;color:#1d2414;border-color:#a9b58f}
+.B .corr{background:#a9b58f;border-radius:4px;box-shadow:inset 0 0 0 3px #1d2414}
+.B .group{background:#33362f;border-radius:4px}
+.B .gt{color:#a9b58f}
+.B .c .v{background:#a9b58f;color:#1d2414;width:76px;text-align:center;padding:3px 0;border-radius:2px;font-weight:700}
+
+/* ===== C: RISO — cream paper, red + blue overprint, big type ===== */
+.C{background:#f3ecdc;color:#1f3aa8;font-family:"Futura","Avenir Next",Helvetica,sans-serif}
+.C .name{font-weight:800;font-size:46px;color:#ff4a3d;letter-spacing:.02em;mix-blend-mode:multiply;text-shadow:3px 2px 0 rgba(31,58,168,.85)}
+.C .preset{border:2.5px solid #1f3aa8;border-radius:30px;height:42px;font-weight:600;font-size:16px;padding:0 6px}
+.C .preset b{width:30px;text-align:center;color:#ff4a3d;font-size:20px}
+.C .btn{border:2.5px solid #1f3aa8;border-radius:22px;padding:7px 14px;font-weight:600;font-size:14px}
+.C .seg .btn{border-radius:0}.C .seg .btn:first-child{border-radius:22px 0 0 22px}.C .seg .btn:last-child{border-radius:0 22px 22px 0}
+.C .seg .btn+.btn{border-left:0}
+.C .on{background:#1f3aa8;color:#f3ecdc}
+.C .corr{border-radius:18px;background:rgba(255,74,61,.10)}
+.C .group{border-radius:18px;background:rgba(31,58,168,.07)}
+.C .gt{color:#ff4a3d;font-weight:800;font-size:15px}
+.C .c .l{font-weight:600}
+.C .c .v{font-weight:700}
+</style></head>
+<body>
+<div id="root"></div>
+<script>
+const V = (location.hash || '#A').slice(1);
+const T = {
+ A:{ink:'#000',bg:'#fff',dot:'#000',hot:'#ff2a1a',wall:'#000',faint:'#000',knobFill:'#fff'},
+ B:{ink:'#1d2414',bg:'#a9b58f',dot:'#1d2414',hot:'#1d2414',wall:'#1d2414',faint:'#1d2414',knobFill:'#3b3e39',kInk:'#d7dccb',kArc:'#a9b58f'},
+ C:{ink:'#1f3aa8',bg:'transparent',dot:'#1f3aa8',hot:'#ff4a3d',wall:'#ff4a3d',faint:'#1f3aa8',knobFill:'#f3ecdc'}
+}[V];
+
+function knob(val, size=46){
+  const r=size/2-4, cx=size/2, cy=size/2, a0=-225*Math.PI/180, a1=a0+val*270*Math.PI/180;
+  const p=a=>[cx+r*Math.cos(a), cy+r*Math.sin(a)];
+  const [x0,y0]=p(a0),[x1,y1]=p(a1),[xe,ye]=p(a0+270*Math.PI/180);
+  const large=(val*270>180)?1:0;
+  if(V==='A') return `<svg width="${size}" height="${size}"><circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" stroke="#000" stroke-width="3"/>
+   <path d="M${x0},${y0} A${r},${r} 0 ${large} 1 ${x1},${y1} L${cx},${cy} Z" fill="#000"/></svg>`;
+  if(V==='B') return `<svg width="${size}" height="${size}"><circle cx="${cx}" cy="${cy}" r="${r}" fill="#3b3e39" stroke="#5a5e55"/>
+   <path d="M${x0},${y0} A${r},${r} 0 ${large} 1 ${x1},${y1}" fill="none" stroke="#a9b58f" stroke-width="4"/>
+   <line x1="${cx}" y1="${cy}" x2="${x1}" y2="${y1}" stroke="#d7dccb" stroke-width="2.5"/></svg>`;
+  return `<svg width="${size}" height="${size}"><circle cx="${cx+2}" cy="${cy+1.5}" r="${r}" fill="#ff4a3d" opacity=".85"/>
+   <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#1f3aa8" stroke-width="2.5"/>
+   <line x1="${cx}" y1="${cy}" x2="${x1}" y2="${y1}" stroke="#1f3aa8" stroke-width="3.5" stroke-linecap="round"/></svg>`;
+}
+const C=(l,v,k)=>`<div class="c">${knob(k)}<div class="l">${l}</div><div class="v">${v}</div></div>`;
+
+// ---- corridor: harmonics as rows, each a dot at its folded frequency ----
+function corridor(w,h){
+  const f=110, rate=1490, N=26, half=rate/2;
+  const padL=V==='B'?14:18, padR=padL, top=40, bot=30;
+  const W=w-padL-padR, H=h-top-bot;
+  const xs=[], s=[];
+  for(let k=1;k<=N;k++){
+    let x=(k*f)%rate; if(x>half) x=rate-x;
+    xs.push(padL+W*x/half);
+  }
+  const y=k=>top+H*(k-1)/(N-1);
+  const px=(v)=>V==='B'?Math.round(v/6)*6:v;
+  let svg=`<svg width="${w}" height="${h}">`;
+  // walls
+  const ww=V==='A'?8:V==='B'?6:5;
+  svg+=`<rect x="${padL-ww}" y="${top-14}" width="${ww}" height="${H+28}" fill="${T.wall}"/>`;
+  svg+=`<rect x="${padL+W}" y="${top-14}" width="${ww}" height="${H+28}" fill="${T.wall}"/>`;
+  // op-art fine lines for A (they are the frequency grid, every 50 Hz)
+  if(V==='A'){ for(let hz=50;hz<half;hz+=50){const x=padL+W*hz/half; svg+=`<line x1="${x}" y1="${top-14}" x2="${x}" y2="${top+H+14}" stroke="#000" stroke-width="${hz%250?0.6:1.6}"/>`;} }
+  if(V==='B'){ for(let yy=top-14;yy<top+H+14;yy+=6) for(let xx=padL;xx<padL+W;xx+=6) if(((xx+yy)/6)%9===0) svg+=`<rect x="${xx}" y="${yy}" width="1.5" height="1.5" fill="#1d2414" opacity=".25"/>`; }
+  if(V==='C'){ for(let hz=100;hz<half;hz+=100){const x=padL+W*hz/half; svg+=`<line x1="${x}" y1="${top-10}" x2="${x}" y2="${top+H+10}" stroke="#1f3aa8" stroke-width="1" stroke-dasharray="2 6" opacity=".5"/>`;} }
+  // zigzag path through the dots = the unfolded line bouncing between the walls
+  let d='';
+  for(let k=1;k<=N;k++){d+=(k===1?'M':'L')+px(xs[k-1])+','+px(y(k));}
+  if(V==='B'){ // chunky pixel path
+    for(let k=1;k<N;k++){const steps=12;for(let i=0;i<=steps;i++){const t=i/steps;const xx=px(xs[k-1]+(xs[k]-xs[k-1])*t),yy=px(y(k)+(y(k+1)-y(k))*t);svg+=`<rect x="${xx-2}" y="${yy-2}" width="4" height="4" fill="#1d2414" opacity=".45"/>`;}}
+  } else {
+    svg+=`<path d="${d}" fill="none" stroke="${V==='C'?'#ff4a3d':'#000'}" stroke-width="${V==='C'?2.5:1.5}" ${V==='A'?'stroke-dasharray="1 0"':''} opacity="${V==='C'?.9:.55}"/>`;
+  }
+  // dots
+  for(let k=1;k<=N;k++){
+    const r=Math.max(3.5, 13/Math.pow(k,0.55));
+    const folded=(k*f)%rate>half || k*f>half;
+    const X=px(xs[k-1]),Y=px(y(k));
+    if(V==='A') svg+=`<circle cx="${X}" cy="${Y}" r="${r}" fill="${folded?'#ff2a1a':'#000'}" stroke="#fff" stroke-width="2"/>`;
+    else if(V==='B') svg+=`<rect x="${X-px(r)}" y="${Y-px(r)/2-3}" width="${px(r)*2}" height="${Math.max(6,px(r))}" fill="#1d2414"/>`;
+    else svg+=`<circle cx="${X+2}" cy="${Y+1.5}" r="${r}" fill="#ff4a3d" opacity=".9"/><circle cx="${X}" cy="${Y}" r="${r}" fill="#1f3aa8" opacity=".85" style="mix-blend-mode:multiply"/>`;
+  }
+  // labels
+  const lab=(x,yy,t,anchor)=>`<text x="${x}" y="${yy}" font-size="13" font-weight="700" fill="${V==='B'?'#1d2414':V==='C'?'#1f3aa8':'#000'}" text-anchor="${anchor}" font-family="inherit">${t}</text>`;
+  svg+=lab(padL,22,'0 Hz','start')+lab(padL+W,22,`${half} Hz  = RATE / 2`,'end');
+  svg+=lab(padL+W/2,22,V==='B'?'RATE 1490 Hz  TRACKED  ENV ▼  LFO ~':'harmonics bounce off the walls as they fold','middle');
+  svg+=lab(padL,h-8,'1st harmonic ↓ top … 26th ↓ bottom','start');
+  svg+='</svg>';
+  return svg;
+}
+
+const seg=(items,on,cls='')=>`<div class="seg">${items.map((t,i)=>`<div class="btn ${i===on?'on':''}">${t}</div>`).join('')}</div>`;
+document.getElementById('root').innerHTML = `
+<div class="win ${V}">
+ <div class="head">
+  <div class="name">ALIAS</div>
+  <div class="preset"><b>‹</b><span>Tracked Metal</span><b>›</b></div>
+  <div class="btn">Save</div><div class="btn">Random</div>
+  <div class="sp"></div>
+  ${seg(['Poly','Mono','Legato'],0)}
+  <div class="btn ${V==='A'?'red':'on'}">MTS-ESP</div>
+ </div>
+ <div class="corr" id="corr"></div>
+ <div class="groups">
+  <div class="group" style="flex:2.15">
+   <div class="gt">RATE</div>
+   <div style="display:flex;gap:10px;align-items:center">${seg(['Fixed','Tracked'],1)} <span style="font-size:13px">rate = 13.5 × note</span><div class="sp"></div>${seg(['Free','Sync'],0)}</div>
+   <div class="ctrls">${C('RATIO','13.5×',.55)}${C('ENV','−40%',.3)}${C('ENV DECAY','180 ms',.35)}${C('LFO RATE','5.0 Hz',.5)}${C('LFO DEPTH','35%',.35)}${C('VELOCITY','+20%',.6)}${C('WHEEL','+60%',.8)}</div>
+  </div>
+  <div class="group" style="flex:1.05">
+   <div class="gt">TONE</div>
+   <div class="ctrls">${C('TILT','0.70',.45)}${C('SPREAD','40%',.4)}${C('CUTOFF','9.0 kHz',.75)}${C('RESO','15%',.15)}</div>
+  </div>
+  <div class="group" style="flex:1.6">
+   <div class="gt">PLAY</div>
+   <div class="ctrls">${C('ATTACK','10 ms',.1)}${C('DECAY','800 ms',.5)}${C('SUSTAIN','60%',.6)}${C('RELEASE','500 ms',.45)}${C('GLIDE','0 ms',0)}${C('OUTPUT','−6 dB',.7)}</div>
+  </div>
+ </div>
+</div>`;
+const el=document.getElementById('corr');
+el.innerHTML=corridor(el.clientWidth, el.clientHeight);
+</script>
+</body></html>
