@@ -138,7 +138,6 @@ fn style(ctx: &Context) {
         w.fg_stroke = Stroke::new(1.5, BLUE);
     }
     style.visuals.selection.bg_fill = PINK;
-    style.spacing.tooltip_width = 520.;
     ctx.set_style(style);
     ctx.options_mut(|o| o.zoom_with_keyboard = false);
 }
@@ -228,7 +227,7 @@ fn set<P: Param>(setter: &ParamSetter, p: &P, v: P::Plain) {
 
 /// A knob: a red disc printed a little off its blue outline, a blue pointer, the name and
 /// the value under it. Drag or scroll; Shift for fine; double-click resets.
-fn knob<P: Param>(ui: &mut Ui, setter: &ParamSetter, p: &P, center: Pos2, label: &str, hint: &str) {
+fn knob<P: Param>(ui: &mut Ui, setter: &ParamSetter, p: &P, center: Pos2, label: &str) {
     let rect = Rect::from_center_size(center + vec2(0., 20.), vec2(92., 96.));
     let response = ui.interact(rect, ui.id().with(p.name()), Sense::click_and_drag());
     let drag_id = response.id.with("drag");
@@ -277,7 +276,6 @@ fn knob<P: Param>(ui: &mut Ui, setter: &ParamSetter, p: &P, center: Pos2, label:
     painter.circle_filled(center, 2.2, BLUE);
     text(ui, center + vec2(0., 33.), Align2::CENTER_CENTER, label, 12.5, BLUE);
     text(ui, center + vec2(0., 51.), Align2::CENTER_CENTER, p.normalized_value_to_string(v, true), 13.5, BLUE);
-    response.on_hover_text(format!("{hint}\nDrag or scroll · Shift for fine control · Double-click resets"));
 }
 
 /// A rounded group box with a red title.
@@ -332,10 +330,10 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
     };
     let step = |d: i32| -> usize { (index.map(|i| i as i32 + d).unwrap_or(0)).rem_euclid(total as i32) as usize };
 
-    let preset_box = rect(184., 21., 230., 42.);
+    let preset_box = rect(184., 21., 282., 42.);
     ui.painter().rect_stroke(preset_box, 21, Stroke::new(2.5, BLUE), StrokeKind::Inside);
     let prev = rect(188., 23., 34., 38.);
-    let next = rect(376., 23., 34., 38.);
+    let next = rect(428., 23., 34., 38.);
     for (r, label, id, d) in [(prev, "‹", "prev", -1), (next, "›", "next", 1)] {
         let resp = ui.interact(r, ui.id().with(id), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
         if resp.hovered() {
@@ -346,7 +344,7 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
             load(st, step(d));
         }
     }
-    let name_rect = rect(224., 23., 150., 38.);
+    let name_rect = rect(224., 23., 202., 38.);
     let mut name_resp = None;
     let mut save_now = false;
     if let Some(name) = st.naming.as_mut() {
@@ -383,12 +381,11 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
         if resp.clicked() {
             st.menu = !st.menu;
         }
-        name_resp = Some(resp.on_hover_text("All presets"));
+        name_resp = Some(resp);
     }
 
     let saving = st.naming.is_some();
-    if pill(ui, rect(426., 21., 70., 42.), "Save", saving, "save")
-        .on_hover_text("Save the knobs as your own preset. Type a name, then Enter (Esc cancels).")
+    if pill(ui, rect(478., 21., 70., 42.), "Save", saving, "save")
         .clicked()
     {
         if saving {
@@ -408,26 +405,12 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
             }
         }
     }
-    if pill(ui, rect(506., 21., 94., 42.), "Random", false, "random")
-        .on_hover_text("A random but playable setting of every knob.")
+    if pill(ui, rect(558., 21., 94., 42.), "Random", false, "random")
         .clicked()
     {
         let preset = presets::random(|| st.rand(), "Random");
         presets::apply(setter, p, &preset);
     }
-    pill(ui, rect(610., 21., 42., 42.), "?", false, "help").on_hover_text(
-        "ALIAS · a synth made by aliasing on purpose.\n\n\
-         Every note is a saw: harmonics at 1, 2, 3… times its pitch. ALIAS plays them as if through a \
-         sampler running at a low virtual rate, so each harmonic above half that rate folds back down, \
-         bouncing between 0 Hz and rate/2. The strip shows where each one lands: red bars landed \
-         straight, blue ones bounced back.\n\n\
-         FIXED: the rate in Hz, so every note folds differently (glide a note up and the harmonics slide down).\n\
-         TRACKED: the rate is a multiple of the note, so every key has the same colour. Whole numbers \
-         fold back onto harmonics; in between gives metal.\n\
-         ENV, LFO, VELOCITY and the MOD WHEEL move the rate, in octaves.\n\
-         TILT: bright to dark. SPREAD: harmonics panned apart. CUTOFF / RESO: a low-pass after.",
-    );
-
     let mode = match p.mode.value() {
         Mode::Poly => 0,
         Mode::Mono => 1,
@@ -437,14 +420,8 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
         set(setter, &p.mode, [Mode::Poly, Mode::Mono, Mode::Legato][i]);
     }
     let mts_on = p.mts_esp.value();
-    let status = match (mts_on, mts) {
-        (false, _) => "Off: notes in 12-TET.",
-        (true, true) => "On: following the MTS-ESP master's tuning.",
-        (true, false) => "On, but no MTS-ESP master found: notes in 12-TET.",
-    };
     let mts_rect = rect(884., 21., 98., 42.);
     if pill(ui, mts_rect, "MTS-ESP", mts_on, "mts")
-        .on_hover_text(format!("Follow an MTS-ESP master's tuning for the notes.\n{status}"))
         .clicked()
     {
         set(setter, &p.mts_esp, !mts_on);
@@ -456,10 +433,6 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
     // ── The folded spectrum ─────────────────────────────────
     let corr = rect(18., 74., 964., 74.);
     ui.painter().rect_filled(corr, 16, PINK);
-    ui.interact(corr, ui.id().with("strip"), Sense::hover()).on_hover_text(
-        "Every harmonic of the note, as a bar where it lands after folding, as tall as it is loud.\n\
-         Red: landed straight. Blue: bounced back off a wall. Numbers mark the first four harmonics.",
-    );
     // Resting: what the knobs would do to an A2. Playing: the newest note.
     let rest_rate = if tracked { p.ratio.value() * REST_PITCH } else { p.rate_hz.value() }.max(MIN_RATE);
     let playing = live.level > 0.0005 && live.rate > 0.0 && voices > 0;
@@ -488,44 +461,40 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
     }
     let rx = |i: usize| 18. + 53.75 * (2 * i + 1) as f32;
     if tracked {
-        knob(ui, setter, &p.ratio, at(rx(0), ROW1), "RATIO",
-            "The virtual rate as a multiple of the note. Whole numbers fold back onto harmonics.");
+        knob(ui, setter, &p.ratio, at(rx(0), ROW1), "RATIO");
     } else {
-        knob(ui, setter, &p.rate_hz, at(rx(0), ROW1), "RATE",
-            "The virtual sample rate. Harmonics above half of it fold back down.");
+        knob(ui, setter, &p.rate_hz, at(rx(0), ROW1), "RATE");
     }
-    knob(ui, setter, &p.env_amt, at(rx(1), ROW1), "ENV",
-        "Octaves the rate starts away from its setting on every note, then falls back.");
-    knob(ui, setter, &p.env_decay, at(rx(2), ROW1), "ENV DECAY", "How fast the rate envelope falls back.");
+    knob(ui, setter, &p.env_amt, at(rx(1), ROW1), "ENV");
+    knob(ui, setter, &p.env_decay, at(rx(2), ROW1), "ENV DECAY");
     if sync {
-        knob(ui, setter, &p.lfo_div, at(rx(3), ROW1), "LFO RATE", "The LFO's length in notes, locked to the host's tempo.");
+        knob(ui, setter, &p.lfo_div, at(rx(3), ROW1), "LFO RATE");
     } else {
-        knob(ui, setter, &p.lfo_rate, at(rx(3), ROW1), "LFO RATE", "How fast the LFO moves the rate.");
+        knob(ui, setter, &p.lfo_rate, at(rx(3), ROW1), "LFO RATE");
     }
-    knob(ui, setter, &p.lfo_depth, at(rx(0), ROW2), "LFO DEPTH", "How far the LFO moves the rate, in octaves.");
-    knob(ui, setter, &p.vel_amt, at(rx(1), ROW2), "VELOCITY", "Octaves added to the rate at full velocity.");
-    knob(ui, setter, &p.wheel_amt, at(rx(2), ROW2), "WHEEL", "Octaves added to the rate with the mod wheel all the way up.");
+    knob(ui, setter, &p.lfo_depth, at(rx(0), ROW2), "LFO DEPTH");
+    knob(ui, setter, &p.vel_amt, at(rx(1), ROW2), "VELOCITY");
+    knob(ui, setter, &p.wheel_amt, at(rx(2), ROW2), "WHEEL");
 
     // ── Tone ───────────────────────────────────────────────
     let tone_box = rect(462., 160., 200., 228.);
     group(ui, tone_box, "TONE");
     let tx = |i: usize| 462. + 50. * (2 * i + 1) as f32;
-    knob(ui, setter, &p.tilt, at(tx(0), ROW1), "TILT", "Harmonic k at 1/k^tilt: low is bright, high is dark.");
-    knob(ui, setter, &p.spread, at(tx(1), ROW1), "SPREAD", "Harmonics panned apart across the stereo field.");
-    knob(ui, setter, &p.cutoff, at(tx(0), ROW2), "CUTOFF", "A low-pass after the folding.");
-    knob(ui, setter, &p.reso, at(tx(1), ROW2), "RESO", "The low-pass's resonance.");
+    knob(ui, setter, &p.tilt, at(tx(0), ROW1), "TILT");
+    knob(ui, setter, &p.spread, at(tx(1), ROW1), "SPREAD");
+    knob(ui, setter, &p.cutoff, at(tx(0), ROW2), "CUTOFF");
+    knob(ui, setter, &p.reso, at(tx(1), ROW2), "RESO");
 
     // ── Play ───────────────────────────────────────────────
     let play_box = rect(674., 160., 308., 228.);
     group(ui, play_box, "PLAY");
     let px = |i: usize| 674. + 308. / 6. * (2 * i + 1) as f32;
-    knob(ui, setter, &p.attack, at(px(0), ROW1), "ATTACK", "Fade-in of each note.");
-    knob(ui, setter, &p.decay, at(px(1), ROW1), "DECAY", "Fall to the sustain level.");
-    knob(ui, setter, &p.sustain, at(px(2), ROW1), "SUSTAIN", "Level while the key is held.");
-    knob(ui, setter, &p.release, at(px(0), ROW2), "RELEASE", "Fade-out after the key is let go.");
-    knob(ui, setter, &p.glide, at(px(1), ROW2), "GLIDE",
-        "Slide from one note to the next. In Fixed mode the folded harmonics slide the other way.");
-    knob(ui, setter, &p.output, at(px(2), ROW2), "OUTPUT", "Level. A soft limit keeps it under 0 dB.");
+    knob(ui, setter, &p.attack, at(px(0), ROW1), "ATTACK");
+    knob(ui, setter, &p.decay, at(px(1), ROW1), "DECAY");
+    knob(ui, setter, &p.sustain, at(px(2), ROW1), "SUSTAIN");
+    knob(ui, setter, &p.release, at(px(0), ROW2), "RELEASE");
+    knob(ui, setter, &p.glide, at(px(1), ROW2), "GLIDE");
+    knob(ui, setter, &p.output, at(px(2), ROW2), "OUTPUT");
 
     // Preset list, over everything: the factory set, and the user's beside it.
     if st.menu {
@@ -651,7 +620,7 @@ fn preset_menu(
         let (col, row) = (j / per_col, j % per_col);
         let r = Rect::from_min_size(mine.min + vec2(6. + w * col as f32, 28. + 26. * row as f32), vec2(w - 12., 26.));
         let x = Rect::from_min_size(r.right_top() - vec2(26., 0.), vec2(26., 26.));
-        let x_resp = ui.interact(x, Id::new("preset-del").with(j), Sense::click()).on_hover_text("delete this preset");
+        let x_resp = ui.interact(x, Id::new("preset-del").with(j), Sense::click());
         let resp = ui.interact(r, Id::new("preset-row").with(i), Sense::click());
         if resp.hovered() || Some(i) == index {
             painter.rect_filled(r, 8, if Some(i) == index { BLUE } else { HOVER });

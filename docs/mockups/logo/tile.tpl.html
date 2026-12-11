@@ -1,0 +1,69 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:G;src:url(grotesk.ttf);font-weight:700}
+@font-face{font-family:M;src:url(mono.woff2)}
+html,body{margin:0;background:#f3ecdc;font-family:G}
+#t{width:1200px;height:760px;position:relative;overflow:hidden;background:#f3ecdc}
+.mb{mix-blend-mode:multiply}
+.lab{position:absolute;left:28px;top:22px;font:14px M;color:#8a7f70;letter-spacing:.08em}
+</style></head><body><div id="t"></div><script>
+const P='#f3ecdc',B='#1f3aa8',R='#ff4a3d',D='#341e4e',O='#ffaa00';
+const SKL=`__LOGO__`;
+// SpaceKidLabs lockup, recoloured: mark stroke, SPACEKID fill, LABS fill
+function skl(h,mark,word,labs){let s=SKL.replace('stroke="#ffaa00"',`stroke="${mark}"`).replace('fill="#f2f2f2"',`fill="${word}"`).replace('<g fill="#ffaa00">',`<g fill="${labs}">`);
+ return s.replace('<svg ',`<svg style="height:${h}px;width:auto;display:block" `).replace(/ width="279" height="80"/,'');}
+function sklMark(h,c){return `<svg viewBox="8 8 64 64" style="height:${h}px;display:block"><g transform="translate(8 8)">${SKL.match(/<path d="M56[^>]*>/)[0].replace('stroke="#ffaa00"',`stroke="${c}"`).replace('transform="translate(8 8) scale(1)"','')}</g></svg>`;}
+const sv=(w,h,inner,st='')=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="display:block;${st}">${inner}</svg>`;
+const txt=(x,y,s,fill,size,extra='')=>`<text x="${x}" y="${y}" font-family="G" font-weight="700" font-size="${size}" fill="${fill}" letter-spacing="${-size*0.03}" ${extra}>${s}</text>`;
+
+// ---------- ALIAS logos: each returns markup at scale k (1 = big) on background bg ('p' cream / 'b' blue)
+const L={
+A1:(k,bg)=>{const f=bg=='b'?[R,P]:[R,B];return sv(400*k,150*k,`<g transform="scale(${k})">${txt(12,121,'ALIAS',f[1],150)}${txt(6,116,'ALIAS',f[0],150)}</g>`);},
+A2:(k,bg)=>`<canvas data-jag="${k}" data-bg="${bg}" width="${410*k}" height="${170*k}" style="display:block"></canvas>`,
+A3:(k,bg)=>{const a=bg=='b'?P:R,b=bg=='b'?R:B;return sv(400*k,230*k,`<defs><linearGradient id="fd${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="m${k}"><rect y="124" width="520" height="110" fill="url(#fd${k})"/></mask></defs><g transform="scale(${k})">${txt(6,120,'ALIAS',a,150)}<line x1="0" x2="398" y1="124" y2="124" stroke="${b}" stroke-width="3"/><g mask="url(#m${k})"><g transform="translate(0 248) scale(1 -1)">${txt(6,120,'ALIAS',b,150)}</g></g></g>`);},
+A4:(k,bg)=>{const ink=bg=='b'?P:B;let d='',pts='',dots='';const W=150,H=150,n=400;for(let i=0;i<=n;i++){const x=i/n*W;d+=(i?'L':'M')+x.toFixed(1)+' '+(75-52*Math.sin(x/W*2*Math.PI*9)).toFixed(1);}for(let i=0;i<=8;i++){const x=i/8*W;const y=75-52*Math.sin(x/W*2*Math.PI*9);pts+=(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1);dots+=`<circle cx="${x}" cy="${y}" r="7" fill="${R}"/>`;}
+ return sv(570*k,150*k,`<g transform="scale(${k})"><path d="${d}" fill="none" stroke="${ink}" stroke-width="2.2" opacity=".55"/><path d="${pts}" fill="none" stroke="${R}" stroke-width="6" stroke-linejoin="round"/>${dots}${txt(185,122,'ALIAS',ink,150)}</g>`);},
+A5:(k,bg)=>{const ink=bg=='b'?P:B;let bars='';const N=15;for(let i=0;i<N;i++){const h=(i+1)*9;const fold=h>90;const hh=fold?180-h:h;const c=fold?ink:R;bars+=`<rect x="${i*11}" y="${140-hh*1.4}" width="7" height="${hh*1.4}" rx="3.5" fill="${c}"/>`;}
+ return sv(575*k,150*k,`<g transform="scale(${k})">${bars}<line x1="-4" x2="168" y1="13" y2="13" stroke="${ink}" stroke-width="2" stroke-dasharray="4 5"/>${txt(190,126,'ALIAS',ink,150)}</g>`);},
+A6:(k,bg)=>{const a=bg=='b'?P:R,b=bg=='b'?R:B;let l1='',l2='';for(let y=-60;y<260;y+=5){l1+=`<line x1="-50" x2="600" y1="${y}" y2="${y}" stroke="${a}" stroke-width="2.2"/>`;l2+=`<line x1="-50" x2="600" y1="${y}" y2="${y}" stroke="${b}" stroke-width="2.2"/>`;}
+ return sv(400*k,150*k,`<defs><clipPath id="c${k}"><text x="6" y="122" font-family="G" font-weight="700" font-size="150" letter-spacing="-4.5">ALIAS</text></clipPath></defs><g transform="scale(${k})"><g clip-path="url(#c${k})"><g class="mb">${l1}</g><g class="mb" transform="rotate(4 200 75)">${l2}</g></g></g>`);},
+A7:(k,bg)=>{const ink=bg=='b'?P:B;let z='M8 150';const xs=[8,62];let y=150,s=1;for(let i=0;i<9;i++){y-=17;z+=` L${xs[s]} ${y}`;s^=1;}
+ return sv(485*k,160*k,`<g transform="scale(${k})"><line x1="4" x2="4" y1="2" y2="156" stroke="${ink}" stroke-width="4" stroke-linecap="round"/><line x1="66" x2="66" y1="2" y2="156" stroke="${ink}" stroke-width="4" stroke-linecap="round"/><path d="${z}" fill="none" stroke="${R}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>${txt(100,130,'ALIAS',ink,150)}</g>`);},
+A8:(k,bg)=>{const a=bg=='b'?P:R,b=bg=='b'?R:B;const id='q'+String(k).replace('.','_');let s='';const st=106/7;for(let i=0;i<7;i++){const dx=[0,9,-5,12,-8,5,-3][i];const y0=17+i*st;s+=`<clipPath id="${id}_${i}"><rect x="-40" y="${y0}" width="600" height="${st+.6}"/></clipPath><g clip-path="url(#${id}_${i})"><g transform="translate(${dx} 0)">${txt(16,122,'ALIAS',i%2?b:a,150)}</g></g>`;}
+ return sv(420*k,150*k,`<g transform="scale(${k})">${s}</g>`);},
+};
+const NAMES={A1:'Overprint (today’s, cleaned up)',A2:'Jaggies — the letters themselves are aliased',A3:'Fold — the word bounces off the Nyquist wall',A4:'Undersampled sine mark',A5:'Folded bars mark (the visualiser)',A6:'Moiré fill',A7:'Corridor zigzag mark',A8:'Sample slices'};
+
+function jag(c){const k=+c.dataset.jag,bg=c.dataset.bg;const ctx=c.getContext('2d');const sm=document.createElement('canvas');const cell=9;const w=Math.ceil(c.width/(cell*k)),h=Math.ceil(c.height/(cell*k));sm.width=w;sm.height=h;const sx=sm.getContext('2d');sx.fillStyle='#000';sx.font=`700 ${150/cell}px G`;sx.fillText('ALIAS',1,122/cell+1.2);const d=sx.getImageData(0,0,w,h).data;
+ ctx.fillStyle=bg=='b'?P:R;for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(d[(y*w+x)*4+3]>110)ctx.fillRect(x*cell*k,y*cell*k,cell*k+.5,cell*k+.5);}
+ ctx.globalCompositeOperation=bg=='b'?'source-over':'multiply';ctx.strokeStyle=bg=='b'?R:B;ctx.lineWidth=3*k;ctx.font=`700 ${150*k}px G`;ctx.strokeText('ALIAS',cell*k,(122+cell*1.2)*k);}
+
+const T=document.getElementById('t');const q=new URLSearchParams(location.search);const id=q.get('id');
+const lab=s=>`<div class="lab">${s}</div>`;
+const center=(html,st='')=>`<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;${st}">${html}</div>`;
+if(L[id]){ // logo tile: big on cream, then small sizes + on blue + in the editor title spot
+ T.innerHTML=lab(id+' · '+NAMES[id])+`<div style="position:absolute;left:0;right:0;top:70px;height:430px;display:flex;align-items:center;justify-content:center">${L[id](1.45,'p')}</div>
+ <div style="position:absolute;left:0;right:0;bottom:0;height:220px;display:flex">
+  <div style="flex:1;display:flex;align-items:center;justify-content:center;gap:40px;border-top:2px solid #e4dccb">${L[id](.36,'p')}${L[id](.16,'p')}</div>
+  <div style="flex:1;background:${B};display:flex;align-items:center;justify-content:center">${L[id](.55,'b')}</div></div>`;}
+else{
+ const A=k=>L.A1(k,'p');
+ const mono=(s,sz,c,ls='.18em')=>`<span style="font:${sz}px M;color:${c};letter-spacing:${ls}">${s}</span>`;
+ const V={
+ B1:()=>lab('B1 · “by” line under the name')+center(`<div style="display:flex;flex-direction:column;align-items:flex-end;gap:14px">${A(1.4)}<div style="display:flex;align-items:center;gap:12px;margin-right:12px">${mono('by',20,D,'.05em')}${skl(46,O,D,O)}</div></div>`),
+ B2:()=>lab('B2 · Pair with a hairline, same height')+center(`<div style="display:flex;align-items:center;gap:56px">${A(.95)}<div style="width:2px;height:150px;background:${D};opacity:.35"></div>${skl(140,O,D,O)}</div>`),
+ B3:()=>lab('B3 · In the editor: mark as the About button, top right')+`<div style="position:absolute;left:40px;right:40px;top:200px;height:180px;background:${P};border:2px solid #e4dccb;border-radius:24px;display:flex;align-items:center;padding:0 34px;gap:22px">${A(.42)}
+  <div style="flex:1;height:64px;border:4px solid ${B};border-radius:32px;display:flex;align-items:center;justify-content:center;font:700 30px G;color:${B}">Tracked Metal</div>
+  <div style="height:64px;padding:0 30px;background:${B};border-radius:32px;display:flex;align-items:center;font:700 28px G;color:${P}">MTS-ESP</div>
+  <div style="width:64px;height:64px;border:4px solid ${B};border-radius:32px;display:flex;align-items:center;justify-content:center;box-sizing:border-box">${sklMark(40,B)}</div></div>`+
+  `<div style="position:absolute;left:40px;top:430px;font:16px M;color:#8a7f70;width:1100px">the round “?” becomes the SpaceKidLabs mark; click opens About (help + “made by SpaceKidLabs”)</div>`,
+ B4:()=>lab('B4 · About box')+center(`<div style="width:620px;height:520px;background:${P};border:4px solid ${B};border-radius:32px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;box-shadow:10px 10px 0 ${R}">${A(.95)}${mono('0.0.1 · a synth made by aliasing on purpose',17,D,'.02em')}<div style="height:2px;width:420px;background:${D};opacity:.2;margin:18px 0"></div>${skl(78,O,D,O)}${mono('spacekidlabs.com',16,'#8a7f70','.1em')}</div>`),
+ B5:()=>lab('B5 · Thumbnail / end card, 16:9')+`<div style="position:absolute;left:100px;top:80px;width:1000px;height:562px;background:${P};border:2px solid #e4dccb">
+   ${center(A(1.5),'top:-30px')}<div style="position:absolute;left:40px;bottom:34px">${skl(64,O,D,O)}</div><div style="position:absolute;right:44px;bottom:48px">${mono('VST3 · CLAP · AU',20,B,'.14em')}</div></div>`,
+ B6:()=>lab('B6 · Publisher on top, name below')+center(`<div style="display:flex;flex-direction:column;align-items:center;gap:26px">${skl(62,O,D,O)}<div style="height:2px;width:560px;background:${D};opacity:.25"></div>${A(1.35)}</div>`),
+ B7:()=>lab('B7 · Mark as a small seal after the name')+center(`<div style="display:flex;align-items:flex-start;gap:6px">${A(1.4)}<div style="margin-top:8px">${sklMark(54,O)}</div></div>`),
+ };
+ const C=(id,m,w,l,name,bg=P)=>()=>lab(id+' · '+name)+center(`<div style="display:flex;align-items:center;gap:56px">${A(.95)}<div style="width:2px;height:150px;background:${D};opacity:.35"></div>${skl(140,m,w,l)}</div>`,`background:${bg}`);
+ Object.assign(V,{C1:C('C1',O,D,O,'Brand orange + ink (as on the site)'),C2:C('C2',B,B,B,'All ALIAS blue'),C3:C('C3',R,B,R,'ALIAS red mark + LABS, blue words'),C4:C('C4',D,D,D,'All dark ink')});
+ T.innerHTML=V[id]();}
+Promise.all([document.fonts.load('700 20px G'),document.fonts.load('20px M')]).then(()=>document.fonts.ready).then(()=>{document.querySelectorAll('canvas[data-jag]').forEach(jag);document.title='done';});
+</script></body></html>
