@@ -115,6 +115,12 @@ fn style(ctx: &Context) {
     for fam in [FontFamily::Proportional, FontFamily::Monospace] {
         fonts.families.entry(fam).or_default().insert(0, "grotesk".into());
     }
+    // Space Mono, only for the SpaceKidLabs logo.
+    fonts.font_data.insert(
+        "mono".into(),
+        Arc::new(FontData::from_static(include_bytes!("../assets/fonts/space-mono-latin-400-normal.ttf"))),
+    );
+    fonts.families.insert(FontFamily::Name("mono".into()), vec!["mono".into()]);
     ctx.set_fonts(fonts);
 
     let mut style = (*ctx.style()).clone();
@@ -278,6 +284,33 @@ fn knob<P: Param>(ui: &mut Ui, setter: &ParamSetter, p: &P, center: Pos2, label:
     text(ui, center + vec2(0., 51.), Align2::CENTER_CENTER, p.normalized_value_to_string(v, true), 13.5, BLUE);
 }
 
+/// The SpaceKidLabs logo as in brand/logo.svg: the 3:2 Lissajous mark, SPACEKID over a
+/// spaced-out LABS in Space Mono. `left` is the mark's left edge, `cy` its centre; the logo's
+/// own units (mark 48 high) times `s`. Returns its right edge.
+fn spacekidlabs(ui: &Ui, at: Pos2, s: f32, ink: Color32) -> f32 {
+    let p = |x: f32, y: f32| pos2(at.x + (x - 16.) * s, at.y + (y - 40.) * s);
+    let mark: Vec<Pos2> = (0..=240)
+        .map(|i| {
+            let t = std::f32::consts::TAU * i as f32 / 240.;
+            p(40. + 24. * (3. * t).cos(), 40. + 24. * (2. * t).sin())
+        })
+        .collect();
+    ui.painter().add(Shape::line(mark, Stroke::new(1.25, ink)));
+    let mut right = at.x;
+    // (text, size, pitch per letter, baseline), in logo units; Space Mono's advance is 0.612 em.
+    for (word, size, track, base) in [("SPACEKID", 32., 0.1, 41.92), ("LABS", 16., 1.15, 61.12)] {
+        let pitch = size * (0.612 + track);
+        for (i, c) in word.chars().enumerate() {
+            let g = ui.painter().layout_no_wrap(c.to_string(), FontId::new(size * s, FontFamily::Name("mono".into())), ink);
+            let baseline = g.rows.first().and_then(|r| r.glyphs.first()).map_or(0., |gl| gl.pos.y);
+            let pos = p(91.2 + pitch * i as f32, base) - vec2(0., baseline);
+            right = right.max(pos.x + g.size().x);
+            ui.painter().galley(pos, g, ink);
+        }
+    }
+    right
+}
+
 /// A rounded group box with a red title.
 fn group(ui: &Ui, r: Rect, title: &str) {
     ui.painter().rect_filled(r, 18, GREY);
@@ -313,7 +346,11 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
     // ── Header ──────────────────────────────────────────────
     let title = at(18., 42.);
     ui.painter().text(title + vec2(3., 2.), Align2::LEFT_CENTER, "ALIAS", font(46.), BLUE);
-    ui.painter().text(title, Align2::LEFT_CENTER, "ALIAS", font(46.), RED);
+    let alias = ui.painter().text(title, Align2::LEFT_CENTER, "ALIAS", font(46.), RED);
+    // Logo round pick B2 + C4: a hairline, then the SpaceKidLabs logo in dark ink.
+    let rule_x = alias.max.x + 14.;
+    ui.painter().line_segment([pos2(rule_x, title.y - 16.), pos2(rule_x, title.y + 16.)], Stroke::new(1., DARK.gamma_multiply(0.45)));
+    spacekidlabs(ui, pos2(rule_x + 13., title.y), 0.5, DARK);
 
     let current = p.preset.read().map(|s| s.clone()).unwrap_or_default();
     let total = FACTORY.len() + st.library.entries.len();
@@ -330,10 +367,10 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
     };
     let step = |d: i32| -> usize { (index.map(|i| i as i32 + d).unwrap_or(0)).rem_euclid(total as i32) as usize };
 
-    let preset_box = rect(184., 21., 282., 42.);
+    let preset_box = rect(312., 21., 194., 42.);
     ui.painter().rect_stroke(preset_box, 21, Stroke::new(2.5, BLUE), StrokeKind::Inside);
-    let prev = rect(188., 23., 34., 38.);
-    let next = rect(428., 23., 34., 38.);
+    let prev = rect(316., 23., 34., 38.);
+    let next = rect(468., 23., 34., 38.);
     for (r, label, id, d) in [(prev, "‹", "prev", -1), (next, "›", "next", 1)] {
         let resp = ui.interact(r, ui.id().with(id), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
         if resp.hovered() {
@@ -344,7 +381,7 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
             load(st, step(d));
         }
     }
-    let name_rect = rect(224., 23., 202., 38.);
+    let name_rect = rect(352., 23., 114., 38.);
     let mut name_resp = None;
     let mut save_now = false;
     if let Some(name) = st.naming.as_mut() {
@@ -385,7 +422,7 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
     }
 
     let saving = st.naming.is_some();
-    if pill(ui, rect(478., 21., 70., 42.), "Save", saving, "save")
+    if pill(ui, rect(516., 21., 66., 42.), "Save", saving, "save")
         .clicked()
     {
         if saving {
@@ -405,7 +442,7 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
             }
         }
     }
-    if pill(ui, rect(558., 21., 94., 42.), "Random", false, "random")
+    if pill(ui, rect(592., 21., 90., 42.), "Random", false, "random")
         .clicked()
     {
         let preset = presets::random(|| st.rand(), "Random");
@@ -416,7 +453,7 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
         Mode::Mono => 1,
         Mode::Legato => 2,
     };
-    if let Some(i) = segments(ui, rect(670., 21., 204., 42.), &["Poly", "Mono", "Legato"], mode, "mode") {
+    if let Some(i) = segments(ui, rect(692., 21., 182., 42.), &["Poly", "Mono", "Legato"], mode, "mode") {
         set(setter, &p.mode, [Mode::Poly, Mode::Mono, Mode::Legato][i]);
     }
     let mts_on = p.mts_esp.value();
