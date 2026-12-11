@@ -90,7 +90,7 @@ pub struct AliasParams {
     pub mts_esp: BoolParam,
     #[persist = "preset"]
     pub preset: Arc<RwLock<String>>,
-    #[persist = "editor-state"]
+    #[persist = "editor-state-2"]
     pub editor_state: Arc<EguiState>,
 }
 

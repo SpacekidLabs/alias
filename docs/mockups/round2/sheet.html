@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: SG; src: url("../../../assets/fonts/space-grotesk-latin-700-normal.ttf"); font-weight: 700; }
+html,body { margin:0; background:#f3ecdc; overflow:hidden; }
+canvas { display:block; }
+</style></head><body><canvas id="c"></canvas>
+<script>
+// ALIAS round 2 mockups: smaller window layouts (L*) and visualiser options (V*).
+// Open sheet.html#L1 … #L5 or #V1 … #V7; each draws one picture at its window size.
+const PAPER='#f3ecdc', BLUE='#1f3aa8', RED='#ff4a3d', DARK='#341e4e', PINK='#f4dccc', GREY='#e4e0d8';
+const PITCH=110, RATIO=3.10, RATE=PITCH*RATIO, HALF=RATE/2, TILT=1.1;
+const fold=(f,r)=>{const m=((f%r)+r)%r; return m>r/2? r-m : m;};
+const flips=(f,r)=>Math.floor(f/(r/2));
+const amp=k=>1/Math.pow(k,TILT);
+const hz=v=>v>=1000?(v/1000).toFixed(2)+' kHz':Math.round(v)+' Hz';
+
+const SIZES={L1:[1000,520],L2:[980,440],L3:[760,470],L4:[1000,470],L5:[1000,400],
+  V1:[760,170],V2:[760,170],V3:[760,170],V4:[760,170],V5:[760,170],V6:[760,170],V7:[760,170]};
+const id=(location.hash||'#L1').slice(1);
+const [W,H]=SIZES[id];
+const cv=document.getElementById('c'), dpr=window.devicePixelRatio||1;
+cv.width=W*dpr; cv.height=H*dpr; cv.style.width=W+'px'; cv.style.height=H+'px';
+const c=cv.getContext('2d'); c.scale(dpr,dpr);
+
+const F=s=>`700 ${s}px SG`;
+function txt(s,x,y,size,col,align='left'){c.font=F(size);c.fillStyle=col;c.textAlign=align;c.textBaseline='middle';c.fillText(s,x,y);}
+function rr(x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r);}
+function pill(x,y,w,h,label,on,size=15){rr(x,y,w,h,h/2);if(on){c.fillStyle=BLUE;c.fill();}c.lineWidth=2.5;c.strokeStyle=BLUE;c.stroke();txt(label,x+w/2,y+h/2+1,size,on?PAPER:BLUE,'center');}
+function segs(x,y,w,h,labels,on,size=15){
+  rr(x,y,w,h,h/2);c.save();c.clip();const sw=w/labels.length;
+  labels.forEach((l,i)=>{if(i===on){c.fillStyle=BLUE;c.fillRect(x+i*sw,y,sw,h);} });
+  c.restore();rr(x,y,w,h,h/2);c.lineWidth=2.5;c.strokeStyle=BLUE;c.stroke();
+  labels.forEach((l,i)=>{ if(i>0){c.beginPath();c.moveTo(x+i*sw,y);c.lineTo(x+i*sw,y+h);c.stroke();}
+    txt(l,x+i*sw+sw/2,y+h/2+1,size,i===on?PAPER:BLUE,'center');});
+}
+function knob(x,y,r,label,val,v){
+  c.beginPath();c.arc(x+1.5,y+1.5,r,0,7);c.fillStyle=BLUE;c.fill();
+  c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=RED;c.fill();c.lineWidth=2.5;c.strokeStyle=BLUE;c.stroke();
+  const a=(-225+270*v)*Math.PI/180;c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(a)*r*.85,y+Math.sin(a)*r*.85);c.lineWidth=3.5;c.lineCap='round';c.stroke();
+  const ls=Math.max(11,r*.6);txt(label,x,y+r+ls*.95,ls,BLUE,'center');txt(val,x,y+r+ls*2.15,ls,BLUE,'center');
+}
+function group(x,y,w,h,title,ts=17){rr(x,y,w,h,16);c.fillStyle=GREY;c.fill();txt(title,x+16,y+ts+5,ts,RED);}
+
+const K={
+ RATE:[['RATIO','3.10×',.35],['ENV','0 oct',.5],['ENV DECAY','300 ms',.5],['LFO RATE','0.30 Hz',.3],['LFO DEPTH','0.08 oct',.2],['VELOCITY','0 oct',.5],['WHEEL','+1.00 oct',.62]],
+ TONE:[['TILT','1.10',.48],['SPREAD','85%',.85],['CUTOFF','14.00 kHz',.9],['RESO','10%',.1]],
+ PLAY:[['ATTACK','400 ms',.55],['DECAY','1.50 s',.65],['SUSTAIN','80%',.8],['RELEASE','1.40 s',.62],['GLIDE','0 ms',0],['OUTPUT','-4.0 dB',.55]]};
+// knobs in a grid inside a box (x,y,w,h = the area under the title)
+function grid(x,y,w,h,list,cols,r){
+  const rows=Math.ceil(list.length/cols), cw=w/cols, rh=h/rows;
+  list.forEach(([l,v,t],i)=>{const cx=x+cw*(i%cols)+cw/2, cy=y+rh*Math.floor(i/cols)+rh/2-r*.55;knob(cx,cy,r,l,v,t);});
+}
+function header(w,s=1){
+  const y=14*s,h=42*s;
+  c.font=F(46*s);txt('ALIAS',18*s+3,y+h/2+2,46*s,BLUE);txt('ALIAS',18*s,y+h/2,46*s,RED);
+  let x=18*s+c.measureText('ALIAS').width+22*s;
+  rr(x,y,230*s,h,h/2);c.lineWidth=2.5;c.strokeStyle=BLUE;c.stroke();
+  txt('‹',x+20*s,y+h/2,24*s,RED,'center');txt('›',x+210*s,y+h/2,24*s,RED,'center');txt('Chip Choir',x+115*s,y+h/2+1,16*s,BLUE,'center');
+  x+=240*s;pill(x,y,70*s,h,'Save',false,15*s);x+=80*s;pill(x,y,94*s,h,'Random',false,15*s);x+=104*s;pill(x,y,h,h,'?',false,15*s);
+  const r=w-18*s;pill(r-112*s,y,112*s,h,'MTS-ESP',true,15*s);segs(r-122*s-270*s,y,270*s,h,['Poly','Mono','Legato'],0,15*s);
+}
+function rateGroup(x,y,w,h,cols,r,s=1,segsInline=false){
+  group(x,y,w,h,'RATE',17*s);
+  let top=y+38*s;
+  if(segsInline){segs(x+80*s,y+8*s,190*s,32*s,['Fixed','Tracked'],1,14*s);segs(x+w-140*s,y+8*s,124*s,32*s,['Free','Sync'],0,14*s);top=y+44*s;}
+  else{segs(x+14*s,y+40*s,190*s,34*s,['Fixed','Tracked'],1,14*s);segs(x+w-140*s,y+40*s,124*s,34*s,['Free','Sync'],0,14*s);top=y+84*s;}
+  return top;
+}
+
+// ── Visualisers ──────────────────────────────────────────
+function panel(x,y,w,h){rr(x,y,w,h,16);c.fillStyle=PINK;c.fill();}
+function walls(l,r,t,b){c.fillStyle=RED;c.fillRect(l-5,t,5,b-t);c.fillRect(r,t,5,b-t);}
+function dotsGrid(l,r,t,b){c.strokeStyle='rgba(31,58,168,.4)';c.lineWidth=1;c.setLineDash([2,6]);
+  for(let g=50;g<HALF;g+=50){const gx=l+(r-l)*g/HALF;c.beginPath();c.moveTo(gx,t);c.lineTo(gx,b);c.stroke();}c.setLineDash([]);}
+function dot(x,y,r){c.beginPath();c.arc(x+2,y+1.5,r,0,7);c.fillStyle=RED;c.fill();c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=DARK;c.fill();}
+function labels(x,y,w,h,left,mid,right,s=12){txt(left,x+16,y+14,s,BLUE);if(w<500){txt(right,x+w-16,y+14,s,BLUE,'right');txt(mid,x+w/2,y+h-9,s,BLUE,'center');return;}txt(mid,x+w/2,y+14,s,BLUE,'center');txt(right,x+w-16,y+14,s,BLUE,'right');}
+
+const VIS={
+ // V1: today's zigzag, fewer rows, thinner
+ zigzag(x,y,w,h){panel(x,y,w,h);const l=x+20,r=x+w-20,t=y+30,b=y+h-(w<500?24:14);walls(l,r,t-6,b+6);dotsGrid(l,r,t,b);
+  labels(x,y,w,h,'0 Hz',`rate = ${RATIO.toFixed(2)} × ${PITCH} Hz = ${hz(RATE)}`,`${hz(HALF)} = rate / 2`);
+  const n=Math.max(6,Math.min(16,Math.floor((b-t)/7)));const P=[];
+  for(let k=1;k<=n;k++)P.push([l+(r-l)*fold(k*PITCH,RATE)/HALF,t+(b-t)*(k-1)/(n-1)]);
+  c.beginPath();P.forEach(([px,py],i)=>i?c.lineTo(px,py):c.moveTo(px,py));c.strokeStyle='rgba(255,74,61,.7)';c.lineWidth=2;c.stroke();
+  P.forEach(([px,py],i)=>dot(px,py,Math.max(2.5,7/Math.pow(i+1,.45))));},
+ // V2: folded spectrum bars, red = lands straight, blue = mirrored
+ bars(x,y,w,h){panel(x,y,w,h);const l=x+20,r=x+w-20,t=y+30,b=y+h-16;walls(l,r,t-4,b+4);dotsGrid(l,r,t,b);
+  labels(x,y,w,h,'0 Hz','red: lands straight · blue: bounced back',`${hz(HALF)} = rate / 2`);
+  c.beginPath();c.moveTo(l,b);c.lineTo(r,b);c.strokeStyle=BLUE;c.lineWidth=1.5;c.stroke();
+  for(let k=24;k>=1;k--){const f=k*PITCH,px=l+(r-l)*fold(f,RATE)/HALF,bh=(b-t)*Math.sqrt(amp(k));
+   const col=flips(f,RATE)%2?BLUE:RED;c.fillStyle=col;rr(px-3,b-bh,6,bh,3);c.fill();
+   if(k<=4)txt(String(k),px,b-bh-8,11,DARK,'center');}},
+ // V3: the straight harmonics on top, where they land after folding below
+ unfold(x,y,w,h){panel(x,y,w,h);const l=x+20,r=x+w-20,t1=y+30,t2=y+h-30;const maxF=24*PITCH;
+  labels(x,y,w,h,'harmonics as played','every band = one bounce','');
+  for(let i=0;i*HALF<maxF;i++){const a=l+(r-l)*i*HALF/maxF,bb=l+(r-l)*Math.min(maxF,(i+1)*HALF)/maxF;if(i%2){c.fillStyle='rgba(31,58,168,.10)';c.fillRect(a,t1-8,bb-a,16);}}
+  c.fillStyle=RED;c.fillRect(l,t2-9,r-l,4);c.fillRect(l,t2+9,r-l,4);
+  const lw=l+(r-l)*.0,rw=r;
+  for(let k=24;k>=1;k--){const f=k*PITCH,x1=l+(r-l)*f/maxF,x2=lw+(rw-lw)*fold(f,RATE)/HALF;
+   c.beginPath();c.moveTo(x1,t1);c.bezierCurveTo(x1,(t1+t2)/2,x2,(t1+t2)/2,x2,t2);c.strokeStyle=`rgba(255,74,61,${.25+.6*amp(k)})`;c.lineWidth=1.5;c.stroke();
+   const rad=Math.max(2.5,6/Math.pow(k,.4));dot(x1,t1,rad);dot(x2,t2+2,rad);}
+  txt('0 Hz',l,y+h-10,11,BLUE);txt(`${hz(HALF)} = rate / 2`,r,y+h-10,11,BLUE,'right');},
+ // V4: the fold wave: harmonic number across, landing frequency up
+ wave(x,y,w,h){panel(x,y,w,h);const l=x+40,r=x+w-20,t=y+28,b=y+h-26;
+  c.fillStyle=RED;c.fillRect(l,t-5,r-l,4);c.fillRect(l,b+1,r-l,4);
+  txt(hz(HALF),l-6,t-3,11,BLUE,'right');txt('0',l-6,b+3,11,BLUE,'right');
+  labels(x,y,w,h,'','harmonic 1 → 24 across · where it lands up','');
+  const X=k=>l+(r-l)*(k-.5)/24, Y=f=>b-(b-t)*fold(f,RATE)/HALF;
+  c.beginPath();for(let s=0;s<=480;s++){const k=.5+s/480*24;const px=X(k),py=Y(k*PITCH);s?c.lineTo(px,py):c.moveTo(px,py);}c.strokeStyle='rgba(31,58,168,.45)';c.lineWidth=1.5;c.stroke();
+  for(let k=1;k<=24;k++){c.beginPath();c.moveTo(X(k),b);c.lineTo(X(k),Y(k*PITCH));c.strokeStyle='rgba(255,74,61,.35)';c.lineWidth=1;c.stroke();dot(X(k),Y(k*PITCH),Math.max(2.5,7/Math.pow(k,.4)));}
+  [1,8,16,24].forEach(k=>txt(String(k),X(k),y+h-10,11,BLUE,'center'));},
+ // V5: the rate as a wheel: going round = aliasing, bottom half = mirrored
+ ring(x,y,w,h){panel(x,y,w,h);const R=(h-44)/2,cx=x+w/2,cy=y+h/2+4;
+  c.beginPath();c.arc(cx,cy,R,0,7);c.strokeStyle=RED;c.lineWidth=4;c.stroke();
+  c.beginPath();c.moveTo(cx-R-30,cy);c.lineTo(cx+R+30,cy);c.strokeStyle='rgba(31,58,168,.5)';c.lineWidth=1.5;c.setLineDash([2,5]);c.stroke();c.setLineDash([]);
+  txt('0 Hz',cx-R-36,cy,12,BLUE,'right');txt(`${hz(HALF)} = rate / 2`,cx+R+36,cy,12,BLUE);
+  txt('straight',cx,y+12,11,BLUE,'center');txt('bounced back',cx,y+h-8,11,BLUE,'center');
+  for(let k=24;k>=1;k--){const ph=((k*PITCH)%RATE)/RATE*2*Math.PI;const px=cx-R*Math.cos(ph),py=cy-R*Math.sin(ph);
+   c.beginPath();c.moveTo(px,py);c.lineTo(px,cy);c.strokeStyle='rgba(255,74,61,.3)';c.lineWidth=1;c.stroke();dot(px,py,Math.max(2.5,7/Math.pow(k,.4)));}
+  // list the loudest landings at the sides
+  const L=[1,2,3,4].map(k=>`${k}  →  ${hz(fold(k*PITCH,RATE))}`);L.forEach((s,i)=>txt(s,x+20,y+40+i*20,12,DARK));
+  txt('harmonic → lands at',x+20,y+18,11,BLUE);},
+ // V6: where the harmonics land on a keyboard
+ keys(x,y,w,h){panel(x,y,w,h);const l=x+16,r=x+w-16,t=y+44,b=y+h-14;
+  const lo=36,hi=Math.ceil(69+12*Math.log2(HALF/440))+1;// midi C2..
+  const isB=m=>[1,3,6,8,10].includes(m%12);const whites=[];for(let m=lo;m<=hi;m++)if(!isB(m))whites.push(m);
+  const ww=(r-l)/whites.length;const pos={};whites.forEach((m,i)=>pos[m]=l+i*ww);
+  const lit={};for(let k=1;k<=24;k++){const f=fold(k*PITCH,RATE);if(f<20)continue;const m=Math.round(69+12*Math.log2(f/440));if(m<lo||m>hi)continue;lit[m]=Math.max(lit[m]||0,amp(k));}
+  whites.forEach(m=>{rr(pos[m]+1,t,ww-2,b-t,4);c.fillStyle=lit[m]?`rgba(255,74,61,${.35+.65*lit[m]})`:PAPER;c.fill();c.lineWidth=1.5;c.strokeStyle=BLUE;c.stroke();});
+  for(let m=lo;m<=hi;m++)if(isB(m)&&pos[m-1]!==undefined){const bx=pos[m-1]+ww*.68;rr(bx,t,ww*.64,(b-t)*.6,3);c.fillStyle=lit[m]?RED:DARK;c.fill();}
+  const N=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+  const top=Object.entries(lit).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([m])=>N[m%12]+(Math.floor(m/12)-1));
+  txt('the harmonics land on: '+top.join('  ·  '),l,y+20,13,BLUE);txt(`C2 … ${hz(HALF)}`,r,y+20,12,BLUE,'right');},
+ // V7: a waterfall: each harmonic's landing over the last seconds, newest on top
+ fall(x,y,w,h){panel(x,y,w,h);const l=x+20,r=x+w-20,t=y+30,b=y+h-12;walls(l,r,t,b);
+  labels(x,y,w,h,'0 Hz','now ↑   ·   the last 4 s fall down',`${hz(HALF)} = rate / 2`);
+  const T=120;for(let k=8;k>=1;k--){c.beginPath();for(let i=0;i<=T;i++){const rate=RATE*(1+.05*Math.sin(i/T*4)+.02*Math.sin(i/T*11));
+    const px=l+(r-l)*Math.min(1,fold(k*PITCH,rate)/(rate/2)),py=t+(b-t)*i/T;i?c.lineTo(px,py):c.moveTo(px,py);}
+   c.strokeStyle=k%2?`rgba(255,74,61,${.3+.7*amp(k)})`:`rgba(31,58,168,${.25+.6*amp(k)})`;c.lineWidth=k<4?2.5:1.5;c.stroke();}},
+};
+
+function draw(){
+  c.fillStyle=PAPER;c.fillRect(0,0,W,H);
+  if(id[0]==='V'){const m={V1:'zigzag',V2:'bars',V3:'unfold',V4:'wave',V5:'ring',V6:'keys',V7:'fall'}[id];VIS[m](0,0,W,H);return;}
+  if(id==='L1'){header(W,.86);VIS.zigzag(20,76,960,130);
+    const top=rateGroup(20,220,430,284,4,22);grid(28,top,414,504-top,K.RATE,4,22);
+    group(462,220,200,284,'TONE');grid(462,262,200,242,K.TONE,2,22);
+    group(674,220,306,284,'PLAY');grid(674,262,306,242,K.PLAY,3,22);}
+  if(id==='L2'){header(W,.86);VIS.zigzag(20,80,300,344);
+    const top=rateGroup(336,80,624,170,7,18,1,true);grid(340,top,616,250-top,K.RATE,7,19);
+    group(336,262,250,162,'TONE');grid(336,292,250,132,K.TONE,4,18);
+    group(598,262,362,162,'PLAY');grid(598,292,362,132,K.PLAY,6,18);}
+  if(id==='L3'){header(W,.66);VIS.zigzag(14,60,732,104);
+    const top=rateGroup(14,176,330,280,4,18,.85);grid(18,top,322,456-top,K.RATE,4,18);
+    group(354,176,150,280,'TONE',15);grid(354,212,150,244,K.TONE,2,18);
+    group(514,176,232,280,'PLAY',15);grid(514,212,232,244,K.PLAY,3,18);}
+  if(id==='L4'){header(W,.86);const top=rateGroup(20,80,560,372,7,19,1,true);VIS.zigzag(34,top+4,532,214);grid(24,top+224,552,452-top-224,K.RATE,7,19);
+    group(592,80,388,176,'TONE');grid(592,112,388,144,K.TONE,4,20);
+    group(592,268,388,184,'PLAY');grid(592,296,388,156,K.PLAY,6,18);}
+  if(id==='L5'){header(W,.86);VIS.bars(20,74,960,74);
+    const top=rateGroup(20,160,430,226,4,19,1,true);grid(28,top,414,386-top,K.RATE,4,19);
+    group(462,160,200,226,'TONE');grid(462,194,200,192,K.TONE,2,19);
+    group(674,160,306,226,'PLAY');grid(674,194,306,192,K.PLAY,3,19);}
+}
+document.fonts.load(F(16)).then(()=>{draw();document.title='ready';});
+</script></body></html>

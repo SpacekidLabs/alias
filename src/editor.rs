@@ -1,11 +1,11 @@
 //! ALIAS's editor (alias#2), look C "Riso" picked from the mockups: cream paper, red and blue
 //! inks printed slightly out of register, rounded shapes, Space Grotesk.
 //!
-//! The big strip is the folding corridor: 0 Hz on the left wall, half the virtual rate on the
-//! right. Every row is one harmonic (1st at the top), drawn where it lands after folding, so the
-//! line through them zigzags between the walls and you watch the harmonics bounce and cross as
-//! the rate moves. Silent, it shows what the knobs would do to an A2; playing, the newest note.
-//! Laid out at 1160 × 780 and zoomed to the window.
+//! The strip under the header is the folded spectrum (round 2, L5 + V2): 0 Hz on the left wall,
+//! half the virtual rate on the right, and every harmonic a bar where it lands after folding,
+//! as tall as it is loud. Red bars landed straight, blue ones bounced back off a wall an odd
+//! number of times. Silent, it shows what the knobs would do to an A2; playing, the newest note.
+//! Laid out at 1000 × 400 and zoomed to the window.
 
 use crate::engine::{fold, Shown, MIN_RATE};
 use crate::presets::{self, Library, FACTORY};
@@ -26,16 +26,19 @@ const PINK: Color32 = Color32::from_rgb(244, 220, 204);
 const GREY: Color32 = Color32::from_rgb(228, 224, 216);
 const HOVER: Color32 = Color32::from_rgb(214, 214, 222);
 
-pub const WIDTH: f32 = 1160.;
-pub const HEIGHT: f32 = 780.;
-const MIN_WIDTH: f32 = 812.;
-const MAX_WIDTH: f32 = 2320.;
+pub const WIDTH: f32 = 1000.;
+pub const HEIGHT: f32 = 400.;
+const MIN_WIDTH: f32 = 760.;
+const MAX_WIDTH: f32 = 2200.;
 
-/// Harmonics drawn in the corridor (the sound uses 40).
+/// Harmonics drawn in the strip (the sound uses 40).
 const ROWS: usize = 24;
 /// The note shown while nothing plays: A2.
 const REST_PITCH: f32 = 110.0;
 const USER_ROWS: usize = 24;
+/// Knob centres of the two rows in the groups.
+const ROW1: f32 = 228.;
+const ROW2: f32 = 318.;
 
 struct Ui_ {
     menu: bool,
@@ -399,7 +402,8 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
         "ALIAS · a synth made by aliasing on purpose.\n\
          Every note is a saw: harmonics at 1, 2, 3… times its pitch. ALIAS plays them as if through a\n\
          sampler running at a low virtual rate, so each harmonic above half that rate folds back down,\n\
-         bouncing between 0 Hz and rate/2. The corridor shows where each one lands.\n\
+         bouncing between 0 Hz and rate/2. The strip shows where each one lands: red bars landed\n\
+         straight, blue ones bounced back.\n\
          FIXED: the rate in Hz, so every note folds differently (glide a note up and the harmonics slide down).\n\
          TRACKED: the rate is a multiple of the note, so every key has the same colour. Whole numbers fold\n\
          back onto harmonics; in between gives metal.\n\
@@ -412,7 +416,7 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
         Mode::Mono => 1,
         Mode::Legato => 2,
     };
-    if let Some(i) = segments(ui, rect(812., 21., 222., 42.), &["Poly", "Mono", "Legato"], mode, "mode") {
+    if let Some(i) = segments(ui, rect(670., 21., 204., 42.), &["Poly", "Mono", "Legato"], mode, "mode") {
         set(setter, &p.mode, [Mode::Poly, Mode::Mono, Mode::Legato][i]);
     }
     let mts_on = p.mts_esp.value();
@@ -421,7 +425,7 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
         (true, true) => "On: following the MTS-ESP master's tuning.",
         (true, false) => "On, but no MTS-ESP master found: notes in 12-TET.",
     };
-    let mts_rect = rect(1044., 21., 98., 42.);
+    let mts_rect = rect(884., 21., 98., 42.);
     if pill(ui, mts_rect, "MTS-ESP", mts_on, "mts")
         .on_hover_text(format!("Follow an MTS-ESP master's tuning for the notes.\n{status}"))
         .clicked()
@@ -432,9 +436,13 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
         ui.painter().circle_filled(mts_rect.right_top() + vec2(-8., 6.), 5., RED);
     }
 
-    // ── The corridor ───────────────────────────────────────
-    let corr = rect(18., 78., 1124., 372.);
-    ui.painter().rect_filled(corr, 18, PINK);
+    // ── The folded spectrum ─────────────────────────────────
+    let corr = rect(18., 74., 964., 74.);
+    ui.painter().rect_filled(corr, 16, PINK);
+    ui.interact(corr, ui.id().with("strip"), Sense::hover()).on_hover_text(
+        "Every harmonic of the note, as a bar where it lands after folding, as tall as it is loud.\n\
+         Red: landed straight. Blue: bounced back off a wall. Numbers mark the first four harmonics.",
+    );
     // Resting: what the knobs would do to an A2. Playing: the newest note.
     let rest_rate = if tracked { p.ratio.value() * REST_PITCH } else { p.rate_hz.value() }.max(MIN_RATE);
     let playing = live.level > 0.0005 && live.rate > 0.0 && voices > 0;
@@ -446,61 +454,61 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
     st.rate += (want_rate - st.rate) * 0.5;
     st.pitch += (want_pitch - st.pitch) * 0.5;
     st.level += ((if playing { 1.0 } else { 0.0 }) - st.level) * 0.15;
-    draw_corridor(ui, corr, st.pitch, st.rate, p.tilt.value(), st.level, tracked, p.ratio.value());
+    draw_bars(ui, corr, st.pitch, st.rate, p.tilt.value(), st.level, tracked, p.ratio.value());
 
     // ── Rate ───────────────────────────────────────────────
-    let rate_box = rect(18., 466., 484., 296.);
+    let rate_box = rect(18., 160., 430., 228.);
     group(ui, rate_box, "RATE");
     let rm = if tracked { 1 } else { 0 };
-    if let Some(i) = segments(ui, rect(32., 498., 156., 36.), &["Fixed", "Tracked"], rm, "ratemode") {
+    if let Some(i) = segments(ui, rect(76., 163., 150., 30.), &["Fixed", "Tracked"], rm, "ratemode") {
         set(setter, &p.rate_mode, if i == 1 { RateMode::Tracked } else { RateMode::Fixed });
     }
-    let what = if tracked { "rate = ratio × note" } else { "rate in Hz, same for every note" };
-    text(ui, at(198., 516.), Align2::LEFT_CENTER, what, 13., BLUE);
+    let what = if tracked { "ratio × note" } else { "Hz, every note" };
+    text(ui, at(234., 178.), Align2::LEFT_CENTER, what, 12., BLUE);
     let sync = p.lfo_sync.value();
-    if let Some(i) = segments(ui, rect(386., 498., 104., 36.), &["Free", "Sync"], sync as usize, "sync") {
+    if let Some(i) = segments(ui, rect(334., 163., 100., 30.), &["Free", "Sync"], sync as usize, "sync") {
         set(setter, &p.lfo_sync, i == 1);
     }
-    let rx = |i: usize| 18. + 60. + 112. * i as f32;
+    let rx = |i: usize| 18. + 53.75 * (2 * i + 1) as f32;
     if tracked {
-        knob(ui, setter, &p.ratio, at(rx(0), 576.), "RATIO",
+        knob(ui, setter, &p.ratio, at(rx(0), ROW1), "RATIO",
             "The virtual rate as a multiple of the note. Whole numbers fold back onto harmonics.");
     } else {
-        knob(ui, setter, &p.rate_hz, at(rx(0), 576.), "RATE",
+        knob(ui, setter, &p.rate_hz, at(rx(0), ROW1), "RATE",
             "The virtual sample rate. Harmonics above half of it fold back down.");
     }
-    knob(ui, setter, &p.env_amt, at(rx(1), 576.), "ENV",
+    knob(ui, setter, &p.env_amt, at(rx(1), ROW1), "ENV",
         "Octaves the rate starts away from its setting on every note, then falls back.");
-    knob(ui, setter, &p.env_decay, at(rx(2), 576.), "ENV DECAY", "How fast the rate envelope falls back.");
+    knob(ui, setter, &p.env_decay, at(rx(2), ROW1), "ENV DECAY", "How fast the rate envelope falls back.");
     if sync {
-        knob(ui, setter, &p.lfo_div, at(rx(3), 576.), "LFO RATE", "The LFO's length in notes, locked to the host's tempo.");
+        knob(ui, setter, &p.lfo_div, at(rx(3), ROW1), "LFO RATE", "The LFO's length in notes, locked to the host's tempo.");
     } else {
-        knob(ui, setter, &p.lfo_rate, at(rx(3), 576.), "LFO RATE", "How fast the LFO moves the rate.");
+        knob(ui, setter, &p.lfo_rate, at(rx(3), ROW1), "LFO RATE", "How fast the LFO moves the rate.");
     }
-    knob(ui, setter, &p.lfo_depth, at(rx(0), 684.), "LFO DEPTH", "How far the LFO moves the rate, in octaves.");
-    knob(ui, setter, &p.vel_amt, at(rx(1), 684.), "VELOCITY", "Octaves added to the rate at full velocity.");
-    knob(ui, setter, &p.wheel_amt, at(rx(2), 684.), "WHEEL", "Octaves added to the rate with the mod wheel all the way up.");
+    knob(ui, setter, &p.lfo_depth, at(rx(0), ROW2), "LFO DEPTH", "How far the LFO moves the rate, in octaves.");
+    knob(ui, setter, &p.vel_amt, at(rx(1), ROW2), "VELOCITY", "Octaves added to the rate at full velocity.");
+    knob(ui, setter, &p.wheel_amt, at(rx(2), ROW2), "WHEEL", "Octaves added to the rate with the mod wheel all the way up.");
 
     // ── Tone ───────────────────────────────────────────────
-    let tone_box = rect(516., 466., 250., 296.);
+    let tone_box = rect(462., 160., 200., 228.);
     group(ui, tone_box, "TONE");
-    let tx = |i: usize| 516. + 70. + 110. * i as f32;
-    knob(ui, setter, &p.tilt, at(tx(0), 534.), "TILT", "Harmonic k at 1/k^tilt: low is bright, high is dark.");
-    knob(ui, setter, &p.spread, at(tx(1), 534.), "SPREAD", "Harmonics panned apart across the stereo field.");
-    knob(ui, setter, &p.cutoff, at(tx(0), 652.), "CUTOFF", "A low-pass after the folding.");
-    knob(ui, setter, &p.reso, at(tx(1), 652.), "RESO", "The low-pass's resonance.");
+    let tx = |i: usize| 462. + 50. * (2 * i + 1) as f32;
+    knob(ui, setter, &p.tilt, at(tx(0), ROW1), "TILT", "Harmonic k at 1/k^tilt: low is bright, high is dark.");
+    knob(ui, setter, &p.spread, at(tx(1), ROW1), "SPREAD", "Harmonics panned apart across the stereo field.");
+    knob(ui, setter, &p.cutoff, at(tx(0), ROW2), "CUTOFF", "A low-pass after the folding.");
+    knob(ui, setter, &p.reso, at(tx(1), ROW2), "RESO", "The low-pass's resonance.");
 
     // ── Play ───────────────────────────────────────────────
-    let play_box = rect(780., 466., 362., 296.);
+    let play_box = rect(674., 160., 308., 228.);
     group(ui, play_box, "PLAY");
-    let px = |i: usize| 780. + 62. + 119. * i as f32;
-    knob(ui, setter, &p.attack, at(px(0), 534.), "ATTACK", "Fade-in of each note.");
-    knob(ui, setter, &p.decay, at(px(1), 534.), "DECAY", "Fall to the sustain level.");
-    knob(ui, setter, &p.sustain, at(px(2), 534.), "SUSTAIN", "Level while the key is held.");
-    knob(ui, setter, &p.release, at(px(0), 652.), "RELEASE", "Fade-out after the key is let go.");
-    knob(ui, setter, &p.glide, at(px(1), 652.), "GLIDE",
+    let px = |i: usize| 674. + 308. / 6. * (2 * i + 1) as f32;
+    knob(ui, setter, &p.attack, at(px(0), ROW1), "ATTACK", "Fade-in of each note.");
+    knob(ui, setter, &p.decay, at(px(1), ROW1), "DECAY", "Fall to the sustain level.");
+    knob(ui, setter, &p.sustain, at(px(2), ROW1), "SUSTAIN", "Level while the key is held.");
+    knob(ui, setter, &p.release, at(px(0), ROW2), "RELEASE", "Fade-out after the key is let go.");
+    knob(ui, setter, &p.glide, at(px(1), ROW2), "GLIDE",
         "Slide from one note to the next. In Fixed mode the folded harmonics slide the other way.");
-    knob(ui, setter, &p.output, at(px(2), 652.), "OUTPUT", "Level. A soft limit keeps it under 0 dB.");
+    knob(ui, setter, &p.output, at(px(2), ROW2), "OUTPUT", "Level. A soft limit keeps it under 0 dB.");
 
     // Preset list, over everything: the factory set, and the user's beside it.
     if st.menu {
@@ -509,62 +517,59 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
 }
 
 #[allow(clippy::too_many_arguments)]
-fn draw_corridor(ui: &Ui, area: Rect, pitch: f32, rate: f32, tilt: f32, level: f32, tracked: bool, ratio: f32) {
+fn draw_bars(ui: &Ui, area: Rect, pitch: f32, rate: f32, tilt: f32, level: f32, tracked: bool, ratio: f32) {
     let painter = ui.painter_at(area);
     let half = rate / 2.;
-    let pad = 22.;
-    let left = area.min.x + pad;
-    let right = area.max.x - pad;
-    let top = area.min.y + 46.;
-    let bot = area.max.y - 34.;
+    let left = area.min.x + 22.;
+    let right = area.max.x - 22.;
+    let top = area.min.y + 26.;
+    let bot = area.max.y - 10.;
     let x = |hz: f32| left + (right - left) * (hz / half).clamp(0., 1.);
-    let y = |k: usize| top + (bot - top) * (k - 1) as f32 / (ROWS - 1) as f32;
 
     // Frequency grid: dotted blue lines.
     let step = grid_step(half, 8.);
     let mut g = step;
     while g < half * 0.999 {
         let gx = x(g);
-        let mut yy = top - 12.;
-        while yy < bot + 12. {
-            painter.line_segment([pos2(gx, yy), pos2(gx, (yy + 2.).min(bot + 12.))], Stroke::new(1., BLUE.gamma_multiply(0.45)));
-            yy += 8.;
+        let mut yy = top;
+        while yy < bot {
+            painter.line_segment([pos2(gx, yy), pos2(gx, (yy + 2.).min(bot))], Stroke::new(1., BLUE.gamma_multiply(0.45)));
+            yy += 7.;
         }
         g += step;
     }
-    // The walls: 0 Hz and rate/2.
+    // The walls (0 Hz and rate/2) and the floor.
     for wx in [left - 5., right] {
-        painter.rect_filled(Rect::from_min_size(pos2(wx, top - 16.), vec2(5., bot - top + 32.)), 2, RED);
+        painter.rect_filled(Rect::from_min_size(pos2(wx, top - 4.), vec2(5., bot - top + 4.)), 2, RED);
     }
+    painter.line_segment([pos2(left, bot), pos2(right, bot)], Stroke::new(1.5, BLUE));
     let ink = |c: Color32| c.gamma_multiply(0.35 + 0.65 * level);
 
-    // The zigzag through the harmonics, then the dots.
-    let points: Vec<Pos2> = (1..=ROWS).map(|k| pos2(x(fold(k as f32 * pitch, rate)), y(k))).collect();
-    painter.add(Shape::line(points.clone(), Stroke::new(2.5, ink(RED))));
+    // Bars, the quiet high harmonics first so the loud low ones sit on top.
     let tilt = tilt.clamp(0.3, 2.0);
-    for (i, c) in points.iter().enumerate() {
-        let k = (i + 1) as f32;
-        let r = (12.5 / k.powf(0.35 * tilt + 0.2)).max(3.5);
-        painter.circle_filled(*c + vec2(2., 1.5), r, ink(RED));
-        painter.circle_filled(*c, r, ink(DARK));
+    for k in (1..=ROWS).rev() {
+        let f = k as f32 * pitch;
+        let bx = x(fold(f, rate));
+        let h = ((bot - top) * (k as f32).powf(-tilt * 0.5)).max(3.);
+        let bounced = half > 0. && (f / half).floor() as u32 % 2 == 1;
+        let color = if bounced { BLUE } else { RED };
+        painter.rect_filled(Rect::from_min_max(pos2(bx - 3., bot - h), pos2(bx + 3., bot)), 3, ink(color));
+        if k <= 4 {
+            painter.text(pos2(bx, bot - h - 7.), Align2::CENTER_CENTER, k.to_string(), font(11.), ink(DARK));
+        }
     }
 
     // Labels.
     let small = |pos: Pos2, align: Align2, s: String| painter.text(pos, align, s, font(13.), BLUE);
-    small(pos2(left + 12., area.min.y + 18.), Align2::LEFT_CENTER, "0 Hz".into());
-    small(pos2(right + 5., area.min.y + 18.), Align2::RIGHT_CENTER, format!("{} = RATE / 2", hz(half)));
+    let ly = area.min.y + 13.;
+    small(pos2(left + 4., ly), Align2::LEFT_CENTER, "0 Hz".into());
+    small(pos2(right + 5., ly), Align2::RIGHT_CENTER, format!("{} = RATE / 2", hz(half)));
     let mid = if tracked {
         format!("rate = {ratio:.2} × {}  =  {}", hz(pitch), hz(rate))
     } else {
         format!("rate {}  ·  note {}", hz(rate), hz(pitch))
     };
-    small(pos2(area.center().x, area.min.y + 18.), Align2::CENTER_CENTER, mid);
-    small(pos2(left + 12., area.max.y - 16.), Align2::LEFT_CENTER, "1st harmonic at the top … 24th at the bottom".into());
-    small(
-        pos2(right + 5., area.max.y - 16.),
-        Align2::RIGHT_CENTER,
-        if level > 0.5 { "playing".into() } else { "at rest: an A2 through the knobs".to_string() },
-    );
+    small(pos2(area.center().x, ly), Align2::CENTER_CENTER, mid);
 }
 
 fn preset_menu(
@@ -702,9 +707,9 @@ mod tests {
 
     #[test]
     fn the_corner_keeps_the_shape_and_limits() {
-        assert_eq!(window_size_for(1160.), (1160, 780));
-        assert_eq!(window_size_for(10.), (812, 546));
-        assert_eq!(window_size_for(9000.), (2320, 1560));
+        assert_eq!(window_size_for(1000.), (1000, 400));
+        assert_eq!(window_size_for(10.), (760, 304));
+        assert_eq!(window_size_for(9000.), (2200, 880));
     }
 
     #[test]
