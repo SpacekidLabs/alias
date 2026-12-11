@@ -350,7 +350,9 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
     // Logo round pick B2 + C4: a hairline, then the SpaceKidLabs logo in dark ink.
     let rule_x = alias.max.x + 14.;
     ui.painter().line_segment([pos2(rule_x, title.y - 16.), pos2(rule_x, title.y + 16.)], Stroke::new(1., DARK.gamma_multiply(0.45)));
-    spacekidlabs(ui, pos2(rule_x + 13., title.y), 0.5, DARK);
+    let logo_end = spacekidlabs(ui, pos2(rule_x + 11., title.y), 0.38, DARK);
+    // The preset box starts after the logo and ends before Save.
+    let ps = logo_end - o.x + 16.;
 
     let current = p.preset.read().map(|s| s.clone()).unwrap_or_default();
     let total = FACTORY.len() + st.library.entries.len();
@@ -367,9 +369,9 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
     };
     let step = |d: i32| -> usize { (index.map(|i| i as i32 + d).unwrap_or(0)).rem_euclid(total as i32) as usize };
 
-    let preset_box = rect(312., 21., 194., 42.);
+    let preset_box = rect(ps, 21., 506. - ps, 42.);
     ui.painter().rect_stroke(preset_box, 21, Stroke::new(2.5, BLUE), StrokeKind::Inside);
-    let prev = rect(316., 23., 34., 38.);
+    let prev = rect(ps + 4., 23., 34., 38.);
     let next = rect(468., 23., 34., 38.);
     for (r, label, id, d) in [(prev, "‹", "prev", -1), (next, "›", "next", 1)] {
         let resp = ui.interact(r, ui.id().with(id), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
@@ -381,7 +383,7 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
             load(st, step(d));
         }
     }
-    let name_rect = rect(352., 23., 114., 38.);
+    let name_rect = rect(ps + 40., 23., 466. - ps - 40., 38.);
     let mut name_resp = None;
     let mut save_now = false;
     if let Some(name) = st.naming.as_mut() {
