@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-11)
 
 The first public release of ALIAS, a synth made by aliasing on purpose. Every note is a saw whose harmonics fold back down at a virtual sample rate that moves, so they slide, bounce off the walls and cross each other.
 
