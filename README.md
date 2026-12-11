@@ -14,8 +14,9 @@ between 0 Hz and rate/2 (`x = k·f mod rate`, and above rate/2 it becomes `rate 
 is its own sine with its own phase, so the folding never clicks. The virtual rate never goes above
 the real one, so nothing aliases for real on top.
 
-As the rate moves, the harmonics slide, bounce off the walls and cross each other. The big strip in
-the window, the **corridor**, shows it: one row per harmonic, drawn where it lands.
+As the rate moves, the harmonics slide, bounce off the walls and cross each other. The strip across
+the window shows it: one bar per harmonic, where it lands after folding and as tall as it is loud.
+Red bars landed straight, blue ones bounced back off a wall.
 
 - **Fixed**: the rate is set in Hz, so every note folds differently. Glide a note up and the folded
   harmonics slide *down*.
