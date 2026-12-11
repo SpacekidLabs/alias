@@ -66,35 +66,35 @@ const BASE: Preset = Preset {
 pub const FACTORY: [Preset; 12] = [
     // Take A3: the rate follows the note and climbs from 5× to 14× as it rings.
     Preset { name: "Tracked Metal", tracked: true, ratio: 14.0, env_amt: -1.5, env_decay: 2.0, tilt: 0.7,
-        attack: 0.01, decay: 1.2, sustain: 0.6, release: 0.5, ..BASE },
+        attack: 0.01, decay: 1.2, sustain: 0.6, release: 0.5, output: -8.5, ..BASE },
     // Take A1: a slow drift of the rate under a held chord.
     Preset { name: "Slow Fold Pad", rate_hz: 3600.0, lfo_rate: 0.09, lfo_depth: 0.55, tilt: 1.0, spread: 0.7,
-        cutoff: 9000.0, attack: 1.5, decay: 2.0, sustain: 0.9, release: 2.2, output: -4.0, ..BASE },
+        cutoff: 9000.0, attack: 1.5, decay: 2.0, sustain: 0.9, release: 2.2, output: -5.0, ..BASE },
     // Take A2: a broken-chip lead, the rate wobbling at 5 Hz.
     Preset { name: "Wobble Lead", rate_hz: 5200.0, lfo_rate: 5.0, lfo_depth: 0.7, tilt: 0.9, spread: 0.2,
         attack: 0.004, sustain: 0.85, release: 0.15, glide: 0.03, mode: 2, output: 0.0, ..BASE },
     // Take A4: each note's rate drops on the attack; velocity picks the colour.
     Preset { name: "Pluck Bass", rate_hz: 1900.0, env_amt: 0.7, env_decay: 0.08, vel_amt: 1.0, tilt: 0.7,
         spread: 0.15, cutoff: 7000.0, attack: 0.003, decay: 0.25, sustain: 0.0, release: 0.12, mode: 1,
-        output: 3.0, ..BASE },
+        output: 1.5, ..BASE },
     // Take A5: pitch slides up while the folded harmonics slide down.
     Preset { name: "Up Is Down", rate_hz: 4400.0, tilt: 0.75, attack: 0.2, sustain: 1.0, release: 0.8,
         glide: 1.2, mode: 2, ..BASE },
     Preset { name: "Chip Choir", tracked: true, ratio: 3.1, lfo_rate: 0.3, lfo_depth: 0.08, tilt: 1.1,
-        spread: 0.85, attack: 0.4, decay: 1.5, sustain: 0.8, release: 1.4, output: -4.0, ..BASE },
+        spread: 0.85, attack: 0.4, decay: 1.5, sustain: 0.8, release: 1.4, output: -7.0, ..BASE },
     Preset { name: "Fold Bell", tracked: true, ratio: 7.3, env_amt: -2.0, env_decay: 0.3, tilt: 0.6,
-        spread: 0.5, attack: 0.002, decay: 2.5, sustain: 0.0, release: 2.0, ..BASE },
+        spread: 0.5, attack: 0.002, decay: 2.5, sustain: 0.0, release: 2.0, output: -12.5, ..BASE },
     Preset { name: "Under Water", rate_hz: 600.0, lfo_rate: 0.2, lfo_depth: 0.3, tilt: 0.6, spread: 0.6,
-        cutoff: 2400.0, reso: 0.3, attack: 0.05, sustain: 0.9, release: 0.8, ..BASE },
+        cutoff: 2400.0, reso: 0.3, attack: 0.05, sustain: 0.9, release: 0.8, output: -9.5, ..BASE },
     Preset { name: "Zap Lead", rate_hz: 3000.0, env_amt: 3.0, env_decay: 0.06, tilt: 0.8, spread: 0.2,
         attack: 0.002, decay: 0.6, sustain: 0.7, release: 0.2, mode: 1, output: 0.0, ..BASE },
     Preset { name: "Wheel Sweep", rate_hz: 1200.0, wheel_amt: 3.0, tilt: 0.85, attack: 0.02, sustain: 0.9,
-        release: 0.5, ..BASE },
+        release: 0.5, output: -10.0, ..BASE },
     // Ratio 8: the folds land back on harmonics; a whisper of LFO pulls them off and on.
     Preset { name: "Near Harmonic", tracked: true, ratio: 8.0, lfo_rate: 0.25, lfo_depth: 0.04, tilt: 0.9,
-        spread: 0.6, attack: 0.2, sustain: 0.85, release: 1.0, ..BASE },
+        spread: 0.6, attack: 0.2, sustain: 0.85, release: 1.0, output: -8.5, ..BASE },
     Preset { name: "Synced Stutter", tracked: true, ratio: 5.5, lfo_sync: true, lfo_div: 4, lfo_depth: 1.0,
-        tilt: 0.8, spread: 0.5, attack: 0.005, sustain: 0.9, release: 0.3, ..BASE },
+        tilt: 0.8, spread: 0.5, attack: 0.005, sustain: 0.9, release: 0.3, output: -8.0, ..BASE },
 ];
 
 /// LFO divisions when synced: label and beats per cycle.
