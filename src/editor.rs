@@ -35,7 +35,8 @@ const MAX_WIDTH: f32 = 2200.;
 const ROWS: usize = 24;
 /// The note shown while nothing plays: A2.
 const REST_PITCH: f32 = 110.0;
-const USER_ROWS: usize = 24;
+/// Your presets shown in the list: two columns of 11 (the ‹ › arrows still step through all).
+const USER_ROWS: usize = 22;
 /// Knob centres of the two rows in the groups.
 const ROW1: f32 = 228.;
 const ROW2: f32 = 318.;
@@ -137,6 +138,7 @@ fn style(ctx: &Context) {
         w.fg_stroke = Stroke::new(1.5, BLUE);
     }
     style.visuals.selection.bg_fill = PINK;
+    style.spacing.tooltip_width = 520.;
     ctx.set_style(style);
     ctx.options_mut(|o| o.zoom_with_keyboard = false);
 }
@@ -147,6 +149,22 @@ fn font(size: f32) -> FontId {
 
 fn text(ui: &Ui, pos: Pos2, align: Align2, s: impl ToString, size: f32, color: Color32) {
     ui.painter().text(pos, align, s, font(size), color);
+}
+
+/// A label that fits `width`: 16 px, then 13 px, then cut short with an ellipsis.
+fn fit(ui: &Ui, label: &str, width: f32) -> (String, f32) {
+    let wide = |s: &str, size: f32| ui.painter().layout_no_wrap(s.to_string(), font(size), BLUE).size().x;
+    if wide(label, 16.) <= width {
+        return (label.to_string(), 16.);
+    }
+    if wide(label, 13.) <= width {
+        return (label.to_string(), 13.);
+    }
+    let mut cut: Vec<char> = label.chars().collect();
+    while !cut.is_empty() && wide(&format!("{}…", cut.iter().collect::<String>().trim_end()), 13.) > width {
+        cut.pop();
+    }
+    (format!("{}…", cut.iter().collect::<String>().trim_end()), 13.)
 }
 
 /// A rounded button. `on` fills it with blue.
@@ -360,8 +378,7 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
             Some(i) if i >= FACTORY.len() => format!("★ {current}"),
             _ => current.clone(),
         };
-        let galley = ui.painter().layout_no_wrap(label.clone(), font(16.), BLUE);
-        let size = if galley.size().x > name_rect.width() - 8. { 13. } else { 16. };
+        let (label, size) = fit(ui, &label, name_rect.width() - 8.);
         text(ui, name_rect.center(), Align2::CENTER_CENTER, label, size, BLUE);
         if resp.clicked() {
             st.menu = !st.menu;
@@ -399,14 +416,14 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
         presets::apply(setter, p, &preset);
     }
     pill(ui, rect(610., 21., 42., 42.), "?", false, "help").on_hover_text(
-        "ALIAS · a synth made by aliasing on purpose.\n\
-         Every note is a saw: harmonics at 1, 2, 3… times its pitch. ALIAS plays them as if through a\n\
-         sampler running at a low virtual rate, so each harmonic above half that rate folds back down,\n\
-         bouncing between 0 Hz and rate/2. The strip shows where each one lands: red bars landed\n\
-         straight, blue ones bounced back.\n\
+        "ALIAS · a synth made by aliasing on purpose.\n\n\
+         Every note is a saw: harmonics at 1, 2, 3… times its pitch. ALIAS plays them as if through a \
+         sampler running at a low virtual rate, so each harmonic above half that rate folds back down, \
+         bouncing between 0 Hz and rate/2. The strip shows where each one lands: red bars landed \
+         straight, blue ones bounced back.\n\n\
          FIXED: the rate in Hz, so every note folds differently (glide a note up and the harmonics slide down).\n\
-         TRACKED: the rate is a multiple of the note, so every key has the same colour. Whole numbers fold\n\
-         back onto harmonics; in between gives metal.\n\
+         TRACKED: the rate is a multiple of the note, so every key has the same colour. Whole numbers \
+         fold back onto harmonics; in between gives metal.\n\
          ENV, LFO, VELOCITY and the MOD WHEEL move the rate, in octaves.\n\
          TILT: bright to dark. SPREAD: harmonics panned apart. CUTOFF / RESO: a low-pass after.",
     );
@@ -543,10 +560,11 @@ fn draw_bars(ui: &Ui, area: Rect, pitch: f32, rate: f32, tilt: f32, level: f32, 
         painter.rect_filled(Rect::from_min_size(pos2(wx, top - 4.), vec2(5., bot - top + 4.)), 2, RED);
     }
     painter.line_segment([pos2(left, bot), pos2(right, bot)], Stroke::new(1.5, BLUE));
-    let ink = |c: Color32| c.gamma_multiply(0.35 + 0.65 * level);
+    let ink = |c: Color32| c.gamma_multiply(0.55 + 0.45 * level);
 
     // Bars, the quiet high harmonics first so the loud low ones sit on top.
     let tilt = tilt.clamp(0.3, 2.0);
+    let mut labels = Vec::new();
     for k in (1..=ROWS).rev() {
         let f = k as f32 * pitch;
         let bx = x(fold(f, rate));
@@ -555,7 +573,16 @@ fn draw_bars(ui: &Ui, area: Rect, pitch: f32, rate: f32, tilt: f32, level: f32, 
         let color = if bounced { BLUE } else { RED };
         painter.rect_filled(Rect::from_min_max(pos2(bx - 3., bot - h), pos2(bx + 3., bot)), 3, ink(color));
         if k <= 4 {
-            painter.text(pos2(bx, bot - h - 7.), Align2::CENTER_CENTER, k.to_string(), font(11.), ink(DARK));
+            labels.push((k, bx, bot - h - 7.));
+        }
+    }
+    // Numbers on the first four, skipping any that would sit on top of a lower one.
+    labels.sort_by_key(|l| l.0);
+    let mut placed: Vec<f32> = Vec::new();
+    for (k, lx, ly) in labels {
+        if placed.iter().all(|p| (p - lx).abs() > 12.) {
+            painter.text(pos2(lx, ly), Align2::CENTER_CENTER, k.to_string(), font(11.), ink(DARK));
+            placed.push(lx);
         }
     }
 
@@ -564,8 +591,12 @@ fn draw_bars(ui: &Ui, area: Rect, pitch: f32, rate: f32, tilt: f32, level: f32, 
     let ly = area.min.y + 13.;
     small(pos2(left + 4., ly), Align2::LEFT_CENTER, "0 Hz".into());
     small(pos2(right + 5., ly), Align2::RIGHT_CENTER, format!("{} = RATE / 2", hz(half)));
-    let mid = if tracked {
+    let set = ratio * pitch;
+    let mid = if tracked && (rate / set - 1.).abs() < 0.01 {
         format!("rate = {ratio:.2} × {}  =  {}", hz(pitch), hz(rate))
+    } else if tracked {
+        // ENV, LFO, velocity or the wheel has moved it off ratio × note.
+        format!("rate = {ratio:.2} × {}, moved to {}", hz(pitch), hz(rate))
     } else {
         format!("rate {}  ·  note {}", hz(rate), hz(pitch))
     };
@@ -583,8 +614,14 @@ fn preset_menu(
     let rows = |n: usize| 26. * n as f32 + 12.;
     let users = st.library.entries.len().min(USER_ROWS);
     let w = 210.;
+    // Your presets in columns as tall as the factory list, so they stay in the 400 px window.
+    let per_col = FACTORY.len() - 1;
+    let cols = users.div_ceil(per_col).max(1);
     let list = Rect::from_min_size(name_rect.left_bottom() + vec2(-40., 10.), vec2(w, rows(FACTORY.len())));
-    let mine = Rect::from_min_size(list.right_top() + vec2(8., 0.), vec2(w, rows(users.max(1)) + 24.));
+    let mine = Rect::from_min_size(
+        list.right_top() + vec2(8., 0.),
+        vec2(w * cols as f32, rows(users.clamp(1, per_col)) + 24.),
+    );
     let painter = ui.painter().clone().with_layer_id(LayerId::new(Order::Foreground, Id::new("presets")));
     for r in [list, mine] {
         painter.rect_filled(r.translate(vec2(3., 3.)), 14, RED);
@@ -611,14 +648,16 @@ fn preset_menu(
     }
     for (j, (u, _)) in st.library.entries.iter().take(users).enumerate() {
         let i = FACTORY.len() + j;
-        let r = Rect::from_min_size(mine.min + vec2(6., 28. + 26. * j as f32), vec2(w - 12., 26.));
+        let (col, row) = (j / per_col, j % per_col);
+        let r = Rect::from_min_size(mine.min + vec2(6. + w * col as f32, 28. + 26. * row as f32), vec2(w - 12., 26.));
         let x = Rect::from_min_size(r.right_top() - vec2(26., 0.), vec2(26., 26.));
         let x_resp = ui.interact(x, Id::new("preset-del").with(j), Sense::click()).on_hover_text("delete this preset");
         let resp = ui.interact(r, Id::new("preset-row").with(i), Sense::click());
         if resp.hovered() || Some(i) == index {
             painter.rect_filled(r, 8, if Some(i) == index { BLUE } else { HOVER });
         }
-        painter.text(r.left_center() + vec2(10., 0.), Align2::LEFT_CENTER, &u.name, font(14.),
+        let (name, _) = fit(ui, &u.name, r.width() - 40.);
+        painter.text(r.left_center() + vec2(10., 0.), Align2::LEFT_CENTER, name, font(14.),
             if Some(i) == index { PAPER } else { BLUE });
         if resp.hovered() || x_resp.hovered() {
             painter.text(x.center(), Align2::CENTER_CENTER, "×", font(16.), RED);
