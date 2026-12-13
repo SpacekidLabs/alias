@@ -123,9 +123,7 @@ pub struct Saved {
 }
 
 fn set<P: Param>(setter: &ParamSetter, p: &P, v: P::Plain) {
-    setter.begin_set_parameter(p);
-    setter.set_parameter(p, v);
-    setter.end_set_parameter(p);
+    crate::gesture::set(setter, p, v);
 }
 
 fn mode_of(i: i32) -> Mode {

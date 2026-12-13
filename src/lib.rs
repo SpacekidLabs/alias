@@ -6,6 +6,7 @@ use nih_plug_egui::EguiState;
 use std::sync::{Arc, RwLock};
 
 mod editor;
+mod gesture;
 pub mod engine;
 pub mod presets;
 pub mod tuning;

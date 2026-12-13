@@ -24,3 +24,5 @@ jobs:
         run: cargo test --locked
       - name: Test the egui-baseview patches (mouse + keyboard)
         run: cargo test --locked -p egui-baseview
+      - name: Test the nih_plug_egui patch (one-click edits held open for the host)
+        run: cargo test --locked -p nih_plug_egui

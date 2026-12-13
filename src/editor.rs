@@ -89,6 +89,7 @@ pub fn create(p: Arc<AliasParams>, view: Arc<View>) -> Option<Box<dyn Editor>> {
         |ctx, _| style(ctx),
         move |ctx, setter, (state, update)| {
             ctx.request_repaint_after(Duration::from_millis(16));
+            crate::gesture::finish(setter);
             let zoom = zoom_for(window.size().0);
             if (ctx.zoom_factor() - zoom).abs() > f32::EPSILON {
                 ctx.set_zoom_factor(zoom);
@@ -226,9 +227,7 @@ fn segments(ui: &mut Ui, r: Rect, labels: &[&str], on: usize, id: &str) -> Optio
 }
 
 fn set<P: Param>(setter: &ParamSetter, p: &P, v: P::Plain) {
-    setter.begin_set_parameter(p);
-    setter.set_parameter(p, v);
-    setter.end_set_parameter(p);
+    crate::gesture::set(setter, p, v);
 }
 
 /// A knob: a red disc printed a little off its blue outline, a blue pointer, the name and
@@ -261,9 +260,8 @@ fn knob<P: Param>(ui: &mut Ui, setter: &ParamSetter, p: &P, center: Pos2, label:
         let scroll = ui.input(|i| i.raw_scroll_delta.y);
         if scroll != 0. {
             let sens = if ui.input(|i| i.modifiers.shift) { 0.0001 } else { 0.001 };
-            setter.begin_set_parameter(p);
-            setter.set_parameter_normalized(p, (p.unmodulated_normalized_value() + scroll * sens).clamp(0., 1.));
-            setter.end_set_parameter(p);
+            let value = (p.unmodulated_normalized_value() + scroll * sens).clamp(0., 1.);
+            set(setter, p, p.preview_plain(value));
         }
     }
     if response.double_clicked() {
