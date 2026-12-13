@@ -15,6 +15,18 @@ pub mod view;
 use engine::{Engine, Settings, VoiceMode};
 use presets::{DIVISIONS, FACTORY};
 
+/// The bottom of the OUTPUT knob: silence, not just quiet.
+const OUTPUT_FLOOR_DB: f32 = -60.0;
+
+/// OUTPUT in dB as a gain; the bottom of the knob is 0 (silence).
+fn output_gain(db: f32) -> f32 {
+    if db <= OUTPUT_FLOOR_DB + 0.05 {
+        0.0
+    } else {
+        util::db_to_gain(db)
+    }
+}
+
 #[derive(Enum, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RateMode {
     /// The rate in Hz: every note folds differently.
@@ -193,10 +205,20 @@ impl Default for AliasParams {
             release: time("Release", p.release, 0.005, 10.0),
             glide: time("Glide", p.glide, 0.0, 2.0),
             mode: EnumParam::new("Voices", Mode::Poly),
-            output: FloatParam::new("Output", p.output, FloatRange::Linear { min: -24.0, max: 12.0 })
-                .with_smoother(SmoothingStyle::Linear(30.0))
-                .with_unit(" dB")
-                .with_value_to_string(formatters::v2s_f32_rounded(1)),
+            output: FloatParam::new(
+                "Output",
+                p.output,
+                FloatRange::Skewed { min: OUTPUT_FLOOR_DB, max: 12.0, factor: FloatRange::skew_factor(1.0) },
+            )
+            .with_smoother(SmoothingStyle::Linear(30.0))
+            .with_unit(" dB")
+            .with_value_to_string(Arc::new(|db| {
+                if db <= OUTPUT_FLOOR_DB + 0.05 {
+                    "-inf".into()
+                } else {
+                    format!("{db:.1}")
+                }
+            })),
             mts_esp: BoolParam::new("MTS-ESP", true),
             preset: Arc::new(RwLock::new(p.name.to_owned())),
             editor_state: EguiState::from_size(editor::WIDTH as u32, editor::HEIGHT as u32),
@@ -380,7 +402,7 @@ impl Plugin for Alias {
         }
 
         for i in 0..len {
-            let g = util::db_to_gain(self.params.output.smoothed.next());
+            let g = output_gain(self.params.output.smoothed.next());
             left[i] = limit(left[i] * g);
             right[i] = limit(right[i] * g);
         }
@@ -438,3 +460,20 @@ nih_export_vst3!(Alias);
 // The AU: scripts/bundle-au.py puts this same library in ALIAS.component.
 #[cfg(target_os = "macos")]
 clap_wrapper::export_auv2!();
+
+#[cfg(test)]
+mod output_tests {
+    use super::*;
+
+    #[test]
+    fn output_knob_bottom_is_silence() {
+        let params = AliasParams::default();
+        let floor = params.output.preview_plain(0.0);
+        assert_eq!(output_gain(floor), 0.0);
+        assert_eq!(params.output.normalized_value_to_string(0.0, true), "-inf dB");
+        // Every factory preset still sits inside the knob's range.
+        for p in FACTORY {
+            assert!(p.output > OUTPUT_FLOOR_DB && p.output <= 12.0, "{}", p.name);
+        }
+    }
+}
