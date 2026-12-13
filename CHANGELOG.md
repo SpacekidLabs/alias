@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 (2026-12-13)
+
+- macOS: clicks reach the buttons in hosts that don't send the plugin mouse moves (Cubase): a click now reads where the mouse is itself.
+- The installer removes older ALIAS copies from your own Plug-Ins folder (~/Library/Audio/Plug-Ins), so your DAW can only load the new one.
+
 ## 0.1.1 (2026-12-13)
 
 - macOS: buttons work in Cubase. A click counted twice there, so switches went on and straight back off.

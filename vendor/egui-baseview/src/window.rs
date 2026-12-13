@@ -302,6 +302,32 @@ where
     }
 }
 
+impl<State, U> EguiWindow<State, U>
+where
+    State: 'static + Send,
+    U: FnMut(&egui::Context, &mut Queue, &mut State),
+    U: 'static + Send,
+{
+    /// Local patch (Cubase, 2026-12-13): a press is placed where the mouse is, read from
+    /// AppKit, instead of where the last mouse-move event left it. Cubase does not send the
+    /// view mouse moves, so egui had no pointer position and dropped every press.
+    #[cfg(target_os = "macos")]
+    fn pointer_from_appkit(&mut self, window: &Window) {
+        let Some((x, y)) = crate::macos_first_click::pointer_in_view(window) else {
+            return;
+        };
+        let zoom = self.egui_ctx.zoom_factor();
+        let in_window = pos2(x as f32, y as f32);
+        let pos = pos2(in_window.x / zoom, in_window.y / zoom);
+        if self.pointer_pos_in_points != Some(pos) {
+            self.pointer_pos_in_window = Some(in_window);
+            self.pointer_zoom = zoom;
+            self.pointer_pos_in_points = Some(pos);
+            self.egui_input.events.push(egui::Event::PointerMoved(pos));
+        }
+    }
+}
+
 impl<State, U> WindowHandler for EguiWindow<State, U>
 where
     State: 'static + Send,
@@ -488,6 +514,8 @@ where
                 }
                 baseview::MouseEvent::ButtonPressed { button, modifiers } => {
                     self.update_modifiers(modifiers);
+                    #[cfg(target_os = "macos")]
+                    self.pointer_from_appkit(window);
                     // A real press: the patched first click (if any) is over.
                     self.first_click_down = false;
                     #[cfg(target_os = "macos")]
@@ -508,6 +536,8 @@ where
                 }
                 baseview::MouseEvent::ButtonReleased { button, modifiers } => {
                     self.update_modifiers(modifiers);
+                    #[cfg(target_os = "macos")]
+                    self.pointer_from_appkit(window);
                     // A real release: no made-up release may follow it.
                     self.first_click_down = false;
                     #[cfg(target_os = "macos")]
