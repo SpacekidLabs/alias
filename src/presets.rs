@@ -63,7 +63,7 @@ const BASE: Preset = Preset {
     output: -3.0,
 };
 
-pub const FACTORY: [Preset; 12] = [
+pub const FACTORY: [Preset; 21] = [
     // Take A3: the rate follows the note and climbs from 5× to 14× as it rings.
     Preset { name: "Tracked Metal", tracked: true, ratio: 14.0, env_amt: -1.5, env_decay: 2.0, tilt: 0.7,
         attack: 0.01, decay: 1.2, sustain: 0.6, release: 0.5, output: -8.5, ..BASE },
@@ -95,6 +95,37 @@ pub const FACTORY: [Preset; 12] = [
         spread: 0.6, attack: 0.2, sustain: 0.85, release: 1.0, output: -8.5, ..BASE },
     Preset { name: "Synced Stutter", tracked: true, ratio: 5.5, lfo_sync: true, lfo_div: 4, lfo_depth: 1.0,
         tilt: 0.8, spread: 0.5, attack: 0.005, sustain: 0.9, release: 0.3, output: -8.0, ..BASE },
+    // Picked by ear 2026-12-14 (NAPKIN "ALIAS · new presets", round 1). OUTPUT puts each one's
+    // loudest moment on its test phrase at about −4 dBFS, under the limiter.
+    // Keys: rate a little above the harmonics, falls in as each chord rings.
+    Preset { name: "Broken Keys", tracked: true, ratio: 6.5, env_amt: -0.8, env_decay: 0.5, tilt: 0.9,
+        spread: 0.5, attack: 0.003, decay: 1.4, sustain: 0.35, release: 0.6, output: -7.0, ..BASE },
+    // Fixed 400 Hz: low notes stay whole, their upper harmonics fold into grit.
+    Preset { name: "Sub Fold", rate_hz: 400.0, tilt: 1.3, spread: 0.0, cutoff: 1800.0, reso: 0.2,
+        attack: 0.003, decay: 0.3, sustain: 0.8, release: 0.08, mode: 1, output: 2.0, ..BASE },
+    // Starts clean and folds as it opens; harder hits fold more.
+    Preset { name: "Tape Brass", rate_hz: 5000.0, env_amt: 1.2, env_decay: 0.25, vel_amt: -0.8, tilt: 0.6,
+        spread: 0.35, cutoff: 8000.0, attack: 0.04, decay: 0.6, sustain: 0.75, release: 0.25, output: -8.5,
+        ..BASE },
+    // A 1/16 synced LFO chops the rate: a sequenced lead from one held note.
+    Preset { name: "Sixteenth Lead", rate_hz: 3800.0, lfo_sync: true, lfo_div: 4, lfo_depth: 0.6, tilt: 0.85,
+        spread: 0.25, attack: 0.004, sustain: 0.85, release: 0.2, glide: 0.04, mode: 2, output: -1.5, ..BASE },
+    // Bass that growls as the mod wheel comes up.
+    Preset { name: "Wheel Growl", rate_hz: 900.0, wheel_amt: 2.5, lfo_sync: true, lfo_div: 3, lfo_depth: 0.3,
+        tilt: 0.8, spread: 0.1, cutoff: 3500.0, reso: 0.45, attack: 0.003, decay: 0.4, sustain: 0.8,
+        release: 0.1, mode: 1, output: 0.0, ..BASE },
+    // Soft notes are round, hard ones fold.
+    Preset { name: "Touch Bell", rate_hz: 1600.0, vel_amt: 2.0, tilt: 0.7, spread: 0.6, attack: 0.002,
+        decay: 1.6, sustain: 0.0, release: 1.2, output: -4.5, ..BASE },
+    // A huge, very fast rate drop on every hit, like a chip drum.
+    Preset { name: "Chip Kit", rate_hz: 700.0, env_amt: 4.0, env_decay: 0.035, tilt: 0.6, spread: 0.3,
+        cutoff: 10000.0, attack: 0.001, decay: 0.14, sustain: 0.0, release: 0.08, output: 0.0, ..BASE },
+    // A wide, slow shimmer pad up near ratio 16.
+    Preset { name: "Shimmer Fold", tracked: true, ratio: 16.5, lfo_rate: 0.15, lfo_depth: 0.18, tilt: 1.25,
+        spread: 1.0, cutoff: 11000.0, attack: 1.0, decay: 2.0, sustain: 0.9, release: 2.5, output: -6.0, ..BASE },
+    // The rate climbs slowly through each held chord, so the folds open.
+    Preset { name: "Slow Rise", tracked: true, ratio: 18.0, env_amt: -3.0, env_decay: 4.0, tilt: 0.9,
+        spread: 0.7, attack: 0.3, decay: 3.0, sustain: 0.9, release: 1.5, output: -8.0, ..BASE },
 ];
 
 /// LFO divisions when synced: label and beats per cycle.

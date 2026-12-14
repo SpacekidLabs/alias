@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Nine new factory presets, 21 in all.
+
+- Broken Keys, Sub Fold, Tape Brass, Sixteenth Lead, Wheel Growl, Touch Bell, Chip Kit, Shimmer Fold and Slow Rise.
+- The preset menu shows the factory presets in two columns, so it still fits the window.
+
 ## 0.1.4 (2026-12-13)
 
 Buttons work in Cubase (macOS).

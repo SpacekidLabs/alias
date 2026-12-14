@@ -609,6 +609,9 @@ fn draw_bars(ui: &Ui, area: Rect, pitch: f32, rate: f32, tilt: f32, level: f32, 
     small(pos2(area.center().x, ly), Align2::CENTER_CENTER, mid);
 }
 
+/// Factory presets per column in the preset menu (12 fitted one column before there were 21).
+const FACTORY_ROWS: usize = 11;
+
 fn preset_menu(
     ui: &mut Ui,
     st: &mut Ui_,
@@ -620,10 +623,15 @@ fn preset_menu(
     let rows = |n: usize| 26. * n as f32 + 12.;
     let users = st.library.entries.len().min(USER_ROWS);
     let w = 210.;
-    // Your presets in columns as tall as the factory list, so they stay in the 400 px window.
-    let per_col = FACTORY.len() - 1;
+    // Factory presets in columns of FACTORY_ROWS, and your presets in columns just as tall
+    // (under the YOURS label), so both stay in the 400 px window.
+    let fcols = FACTORY.len().div_ceil(FACTORY_ROWS);
+    let per_col = FACTORY_ROWS - 1;
     let cols = users.div_ceil(per_col).max(1);
-    let list = Rect::from_min_size(name_rect.left_bottom() + vec2(-40., 10.), vec2(w, rows(FACTORY.len())));
+    let list = Rect::from_min_size(
+        name_rect.left_bottom() + vec2(-40., 10.),
+        vec2(w * fcols as f32, rows(FACTORY_ROWS)),
+    );
     let mine = Rect::from_min_size(
         list.right_top() + vec2(8., 0.),
         vec2(w * cols as f32, rows(users.clamp(1, per_col)) + 24.),
@@ -637,7 +645,8 @@ fn preset_menu(
     let mut chosen = None;
     let mut delete = None;
     for (i, f) in FACTORY.iter().enumerate() {
-        let r = Rect::from_min_size(list.min + vec2(6., 6. + 26. * i as f32), vec2(w - 12., 26.));
+        let (col, row) = (i / FACTORY_ROWS, i % FACTORY_ROWS);
+        let r = Rect::from_min_size(list.min + vec2(6. + w * col as f32, 6. + 26. * row as f32), vec2(w - 12., 26.));
         let resp = ui.interact(r, Id::new("preset-row").with(i), Sense::click());
         if resp.hovered() || Some(i) == index {
             painter.rect_filled(r, 8, if Some(i) == index { BLUE } else { HOVER });
