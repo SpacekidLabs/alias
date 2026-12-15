@@ -35,14 +35,14 @@ const MAX_WIDTH: f32 = 2200.;
 const ROWS: usize = 24;
 /// The note shown while nothing plays: A2.
 const REST_PITCH: f32 = 110.0;
-/// Your presets shown in the list: two columns of 11 (the ‹ › arrows still step through all).
-const USER_ROWS: usize = 22;
 /// Knob centres of the two rows in the groups.
 const ROW1: f32 = 228.;
 const ROW2: f32 = 318.;
 
 struct Ui_ {
     menu: bool,
+    /// The page of your presets shown in the preset menu.
+    user_page: usize,
     rng: u32,
     library: Library,
     naming: Option<String>,
@@ -60,6 +60,7 @@ impl Default for Ui_ {
             .unwrap_or(1);
         Self {
             menu: false,
+            user_page: 0,
             rng: seed | 1,
             library: Library::user(),
             naming: None,
@@ -621,20 +622,31 @@ fn preset_menu(
     load: &dyn Fn(&Ui_, usize),
 ) {
     let rows = |n: usize| 26. * n as f32 + 12.;
-    let users = st.library.entries.len().min(USER_ROWS);
     let w = 210.;
+    let screen = ui.ctx().screen_rect();
     // Factory presets in columns of FACTORY_ROWS, and your presets in columns just as tall
-    // (under the YOURS label), so both stay in the 400 px window.
+    // (under the YOURS label). Your columns are as many as fit beside the factory ones; past
+    // that, ‹ › page through them. The whole menu moves left so it stays in the window.
     let fcols = FACTORY.len().div_ceil(FACTORY_ROWS);
     let per_col = FACTORY_ROWS - 1;
-    let cols = users.div_ceil(per_col).max(1);
-    let list = Rect::from_min_size(
-        name_rect.left_bottom() + vec2(-40., 10.),
-        vec2(w * fcols as f32, rows(FACTORY_ROWS)),
-    );
+    let all = st.library.entries.len();
+    let list_w = w * fcols as f32;
+    let room = screen.width() - 24. - list_w - 8.;
+    let fit_cols = ((room / w).floor() as usize).max(1);
+    let cols = all.div_ceil(per_col).clamp(1, fit_cols);
+    let per_page = cols * per_col;
+    let pages = all.div_ceil(per_page).max(1);
+    if st.user_page >= pages {
+        st.user_page = pages - 1;
+    }
+    let first = st.user_page * per_page;
+    let users = all.saturating_sub(first).min(per_page);
+    let total_w = list_w + 8. + w * cols as f32;
+    let x0 = (name_rect.left() - 40.).min(screen.right() - 12. - total_w).max(screen.left() + 12.);
+    let list = Rect::from_min_size(pos2(x0, name_rect.bottom() + 10.), vec2(list_w, rows(FACTORY_ROWS)));
     let mine = Rect::from_min_size(
         list.right_top() + vec2(8., 0.),
-        vec2(w * cols as f32, rows(users.clamp(1, per_col)) + 24.),
+        vec2(w * cols as f32, rows(if pages > 1 { per_col } else { users.clamp(1, per_col) }) + 24.),
     );
     let painter = ui.painter().clone().with_layer_id(LayerId::new(Order::Foreground, Id::new("presets")));
     for r in [list, mine] {
@@ -658,15 +670,43 @@ fn preset_menu(
         }
     }
     painter.text(mine.min + vec2(14., 16.), Align2::LEFT_CENTER, "YOURS", font(12.), RED);
+    if pages > 1 {
+        // ‹ 21–40 of 52 › in the header; the wheel over the list turns pages too.
+        let next = Rect::from_min_size(pos2(mine.right() - 34., mine.top() + 4.), vec2(26., 24.));
+        let prev = next.translate(vec2(-28., 0.));
+        let mut turn = 0i32;
+        for (r, step, glyph) in [(prev, -1, "‹"), (next, 1, "›")] {
+            let can = if step < 0 { st.user_page > 0 } else { st.user_page + 1 < pages };
+            let resp = ui.interact(r, Id::new("preset-page").with(step), Sense::click());
+            if can && resp.hovered() {
+                painter.rect_filled(r, 8, HOVER);
+            }
+            painter.text(r.center(), Align2::CENTER_CENTER, glyph, font(18.),
+                if can { RED } else { BLUE.gamma_multiply(0.3) });
+            if can && resp.clicked() {
+                turn = step;
+            }
+        }
+        let over = ui.input(|i| i.pointer.hover_pos()).is_some_and(|p| mine.contains(p));
+        let wheel = if over { ui.input(|i| i.raw_scroll_delta.y + i.raw_scroll_delta.x) } else { 0. };
+        if wheel < 0. && st.user_page + 1 < pages {
+            turn = 1;
+        } else if wheel > 0. && st.user_page > 0 {
+            turn = -1;
+        }
+        st.user_page = (st.user_page as i32 + turn).clamp(0, pages as i32 - 1) as usize;
+        let shown = format!("{}–{} of {all}", first + 1, first + users);
+        painter.text(pos2(prev.left() - 6., prev.center().y), Align2::RIGHT_CENTER, shown, font(12.), BLUE.gamma_multiply(0.7));
+    }
     if users == 0 {
         painter.text(mine.min + vec2(14., 42.), Align2::LEFT_CENTER, "none yet: Save", font(14.), BLUE.gamma_multiply(0.6));
     }
-    for (j, (u, _)) in st.library.entries.iter().take(users).enumerate() {
-        let i = FACTORY.len() + j;
+    for (j, (u, _)) in st.library.entries.iter().skip(first).take(users).enumerate() {
+        let i = FACTORY.len() + first + j;
         let (col, row) = (j / per_col, j % per_col);
         let r = Rect::from_min_size(mine.min + vec2(6. + w * col as f32, 28. + 26. * row as f32), vec2(w - 12., 26.));
         let x = Rect::from_min_size(r.right_top() - vec2(26., 0.), vec2(26., 26.));
-        let x_resp = ui.interact(x, Id::new("preset-del").with(j), Sense::click());
+        let x_resp = ui.interact(x, Id::new("preset-del").with(first + j), Sense::click());
         let resp = ui.interact(r, Id::new("preset-row").with(i), Sense::click());
         if resp.hovered() || Some(i) == index {
             painter.rect_filled(r, 8, if Some(i) == index { BLUE } else { HOVER });
