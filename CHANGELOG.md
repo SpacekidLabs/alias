@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.1 (2026-12-15)
+
+Preset fixes.
+
+- The preset menu stays inside the window with many presets of your own: Yours shows as many as fit, and ‹ › (or the mouse wheel) page through the rest. Before, the list ran off the right edge and presets after the 22nd did not show.
+- Presets are saved in the same folder in sandboxed hosts (GarageBand) and Flatpak hosts.
+- Windows: names like CON or COM1 can be saved.
+- Replacing a preset writes the new one first, so a failed save keeps the old one.
+- The update banner asks for this system's build.
+
 ## 0.2.0 (2026-12-14)
 
 Nine new factory presets, 21 in all.
