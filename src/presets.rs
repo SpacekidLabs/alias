@@ -3,7 +3,9 @@
 //! (Windows) or `~/.local/share/SpaceKidLabs/ALIAS/Presets` (elsewhere).
 //! A preset sets every knob and switch except MTS-ESP, which follows the setup.
 
-use crate::{AliasParams, Mode, RateMode};
+use crate::fx::{KNOBS, N, SPECS};
+use crate::modulation::{Route, DEFAULT_STEPS, ROUTES, SOURCES, STEPS, TARGETS};
+use crate::{AliasParams, Mode, RateMode, SLOTS};
 use nih_plug::prelude::*;
 use std::fs;
 use std::path::PathBuf;
@@ -24,6 +26,9 @@ pub struct Preset {
     pub wheel_amt: f32,
     pub tilt: f32,
     pub spread: f32,
+    /// The osc's wave (engine::WAVES), and the DRAWN wave's levels (None: leave yours).
+    pub wave: i32,
+    pub drawn: Option<[f32; crate::engine::HARMONICS]>,
     pub cutoff: f32,
     pub reso: f32,
     pub attack: f32,
@@ -34,10 +39,61 @@ pub struct Preset {
     /// 0 Poly, 1 Mono, 2 Legato.
     pub mode: i32,
     pub output: f32,
+    /// The FX tab. None (the factory presets so far, and files saved before the tab) means an
+    /// empty rack. Loading a preset or Random sets the rack unless the FX lock is on.
+    pub fx: Option<FxSet>,
+    /// The MOD tab, the same way (None = nothing routed); the MOD lock keeps yours.
+    pub modset: Option<ModSet>,
+}
+
+/// The MOD tab as a preset keeps it. None = no routes, sources at their defaults.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ModSet {
+    pub lfo_rate: i32,
+    pub lfo_shape: i32,
+    pub env_att: f32,
+    pub env_dec: f32,
+    pub env_sus: f32,
+    pub steps_rate: i32,
+    pub rnd_rate: i32,
+    pub rnd_smooth: f32,
+    pub steps: [f32; STEPS],
+    pub routes: [Route; ROUTES],
+}
+
+pub const EMPTY_MOD: ModSet = ModSet {
+    lfo_rate: 5,
+    lfo_shape: 0,
+    env_att: 8.,
+    env_dec: 600.,
+    env_sus: 30.,
+    steps_rate: 6,
+    rnd_rate: 0,
+    rnd_smooth: 0.,
+    steps: DEFAULT_STEPS,
+    routes: [Route { src: 0, dst: 0, amt: 0. }; ROUTES],
+};
+
+/// The FX tab as a preset keeps it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FxSet {
+    /// 0 = empty, 1..=10 = effect + 1.
+    pub slots: [u8; SLOTS],
+    pub fx: [FxStrip; N],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FxStrip {
+    pub on: bool,
+    pub mode: i32,
+    pub k: [f32; KNOBS],
+    pub mix: f32,
 }
 
 /// A plain starting point; factory presets change what they need from it.
 const BASE: Preset = Preset {
+    fx: None,
+    modset: None,
     name: "",
     tracked: false,
     rate_hz: 4400.0,
@@ -46,12 +102,14 @@ const BASE: Preset = Preset {
     env_decay: 0.3,
     lfo_rate: 1.0,
     lfo_sync: false,
-    lfo_div: 2,
+    lfo_div: 3,
     lfo_depth: 0.0,
     vel_amt: 0.0,
     wheel_amt: 1.0,
     tilt: 0.8,
     spread: 0.4,
+    wave: 0,
+    drawn: None,
     cutoff: 14_000.0,
     reso: 0.1,
     attack: 0.005,
@@ -93,7 +151,7 @@ pub const FACTORY: [Preset; 21] = [
     // Ratio 8: the folds land back on harmonics; a whisper of LFO pulls them off and on.
     Preset { name: "Near Harmonic", tracked: true, ratio: 8.0, lfo_rate: 0.25, lfo_depth: 0.04, tilt: 0.9,
         spread: 0.6, attack: 0.2, sustain: 0.85, release: 1.0, output: -8.5, ..BASE },
-    Preset { name: "Synced Stutter", tracked: true, ratio: 5.5, lfo_sync: true, lfo_div: 4, lfo_depth: 1.0,
+    Preset { name: "Synced Stutter", tracked: true, ratio: 5.5, lfo_sync: true, lfo_div: 7, lfo_depth: 1.0,
         tilt: 0.8, spread: 0.5, attack: 0.005, sustain: 0.9, release: 0.3, output: -8.0, ..BASE },
     // Picked by ear 2026-12-14 (NAPKIN "ALIAS · new presets", round 1). OUTPUT puts each one's
     // loudest moment on its test phrase at about −4 dBFS, under the limiter.
@@ -108,10 +166,10 @@ pub const FACTORY: [Preset; 21] = [
         spread: 0.35, cutoff: 8000.0, attack: 0.04, decay: 0.6, sustain: 0.75, release: 0.25, output: -8.5,
         ..BASE },
     // A 1/16 synced LFO chops the rate: a sequenced lead from one held note.
-    Preset { name: "Sixteenth Lead", rate_hz: 3800.0, lfo_sync: true, lfo_div: 4, lfo_depth: 0.6, tilt: 0.85,
+    Preset { name: "Sixteenth Lead", rate_hz: 3800.0, lfo_sync: true, lfo_div: 7, lfo_depth: 0.6, tilt: 0.85,
         spread: 0.25, attack: 0.004, sustain: 0.85, release: 0.2, glide: 0.04, mode: 2, output: -1.5, ..BASE },
     // Bass that growls as the mod wheel comes up.
-    Preset { name: "Wheel Growl", rate_hz: 900.0, wheel_amt: 2.5, lfo_sync: true, lfo_div: 3, lfo_depth: 0.3,
+    Preset { name: "Wheel Growl", rate_hz: 900.0, wheel_amt: 2.5, lfo_sync: true, lfo_div: 5, lfo_depth: 0.3,
         tilt: 0.8, spread: 0.1, cutoff: 3500.0, reso: 0.45, attack: 0.003, decay: 0.4, sustain: 0.8,
         release: 0.1, mode: 1, output: 0.0, ..BASE },
     // Soft notes are round, hard ones fold.
@@ -129,17 +187,28 @@ pub const FACTORY: [Preset; 21] = [
 ];
 
 /// LFO divisions when synced: label and beats per cycle.
+/// The synced LFO's divisions, slow to fast (beats per cycle).
 pub const DIVISIONS: [(&str, f32); 9] = [
+    ("2/1", 8.0),
     ("1/1", 4.0),
     ("1/2", 2.0),
     ("1/4", 1.0),
-    ("1/8", 0.5),
-    ("1/16", 0.25),
     ("1/4T", 2.0 / 3.0),
+    ("1/8", 0.5),
     ("1/8T", 1.0 / 3.0),
+    ("1/16", 0.25),
     ("1/16T", 1.0 / 6.0),
-    ("2/1", 8.0),
 ];
+/// Up to 0.2.1 the list ran 1/1 1/2 1/4 1/8 1/16 1/4T 1/8T 1/16T 2/1: old index → new index.
+pub const OLD_DIVISION: [i32; 9] = [1, 2, 3, 5, 7, 4, 6, 8, 0];
+/// The MOD rates' old order was fast to slow (1/16 … 8 BARS): old index → new index.
+pub fn old_mod_rate(i: i32) -> i32 {
+    (crate::modulation::RATES.len() as i32 - 1 - i).clamp(0, crate::modulation::RATES.len() as i32 - 1)
+}
+/// RANDOM's rate: 0 = NOTE, then the rates.
+pub fn old_rnd_rate(i: i32) -> i32 {
+    if i <= 0 { 0 } else { old_mod_rate(i - 1) + 1 }
+}
 
 /// Sets every parameter of `preset`, as one host gesture per parameter.
 pub fn apply(setter: &ParamSetter, params: &AliasParams, preset: &Preset) {
@@ -153,8 +222,9 @@ pub struct Saved {
     pub values: Preset,
 }
 
+/// Presets, Random and the MOD set send only what changes (see `gesture::set_if_changed`).
 fn set<P: Param>(setter: &ParamSetter, p: &P, v: P::Plain) {
-    crate::gesture::set(setter, p, v);
+    crate::gesture::set_if_changed(setter, p, v);
 }
 
 fn mode_of(i: i32) -> Mode {
@@ -180,6 +250,12 @@ pub fn apply_named(setter: &ParamSetter, p: &AliasParams, v: &Preset, name: &str
     set(setter, &p.wheel_amt, v.wheel_amt);
     set(setter, &p.tilt, v.tilt);
     set(setter, &p.spread, v.spread);
+    set(setter, &p.wave, v.wave);
+    if let Some(d) = v.drawn {
+        if let Ok(mut w) = p.drawn.write() {
+            w.0 = d;
+        }
+    }
     set(setter, &p.cutoff, v.cutoff);
     set(setter, &p.reso, v.reso);
     set(setter, &p.attack, v.attack);
@@ -189,6 +265,23 @@ pub fn apply_named(setter: &ParamSetter, p: &AliasParams, v: &Preset, name: &str
     set(setter, &p.glide, v.glide);
     set(setter, &p.mode, mode_of(v.mode));
     set(setter, &p.output, v.output);
+    if !p.fx_lock.read().map(|l| *l).unwrap_or(false) {
+        let fx = v.fx.unwrap_or_else(empty_fx);
+        for (f, s) in p.fx.iter().zip(&fx.fx) {
+            set(setter, &f.on, s.on);
+            set(setter, &f.mode, s.mode);
+            for j in 0..KNOBS {
+                set(setter, f.knob(j), s.k[j]);
+            }
+            set(setter, &f.mix, s.mix);
+        }
+        if let Ok(mut slots) = p.fx_slots.write() {
+            *slots = crate::clean_slots(fx.slots);
+        }
+    }
+    if !p.mod_lock.read().map(|l| *l).unwrap_or(false) {
+        apply_mod(setter, p, &v.modset.unwrap_or(EMPTY_MOD));
+    }
     if let Ok(mut current) = p.preset.write() {
         *current = name.to_owned();
     }
@@ -211,6 +304,8 @@ pub fn capture(p: &AliasParams) -> Preset {
         wheel_amt: p.wheel_amt.value(),
         tilt: p.tilt.value(),
         spread: p.spread.value(),
+        wave: p.wave.value(),
+        drawn: p.drawn.read().ok().map(|d| d.0),
         cutoff: p.cutoff.value(),
         reso: p.reso.value(),
         attack: p.attack.value(),
@@ -224,6 +319,102 @@ pub fn capture(p: &AliasParams) -> Preset {
             Mode::Legato => 2,
         },
         output: p.output.value(),
+        fx: Some(capture_fx(p)),
+        modset: Some(capture_mod(p)),
+    }
+}
+
+/// Sets the MOD tab.
+pub fn apply_mod(setter: &ParamSetter, p: &AliasParams, m: &ModSet) {
+    let q = &p.m;
+    set(setter, &q.lfo_rate, m.lfo_rate);
+    set(setter, &q.lfo_shape, m.lfo_shape);
+    set(setter, &q.env_att, m.env_att);
+    set(setter, &q.env_dec, m.env_dec);
+    set(setter, &q.env_sus, m.env_sus);
+    set(setter, &q.steps_rate, m.steps_rate);
+    set(setter, &q.rnd_rate, m.rnd_rate);
+    set(setter, &q.rnd_smooth, m.rnd_smooth);
+    for (r, v) in p.routes.iter().zip(&m.routes) {
+        set(setter, &r.src, v.src as i32);
+        set(setter, &r.dst, v.dst as i32);
+        set(setter, &r.amt, v.amt);
+    }
+    if let Ok(mut s) = p.mod_steps.write() {
+        *s = m.steps;
+    }
+}
+
+/// The MOD tab as it is now.
+pub fn capture_mod(p: &AliasParams) -> ModSet {
+    let q = &p.m;
+    ModSet {
+        lfo_rate: q.lfo_rate.value(),
+        lfo_shape: q.lfo_shape.value(),
+        env_att: q.env_att.value(),
+        env_dec: q.env_dec.value(),
+        env_sus: q.env_sus.value(),
+        steps_rate: q.steps_rate.value(),
+        rnd_rate: q.rnd_rate.value(),
+        rnd_smooth: q.rnd_smooth.value(),
+        steps: p.mod_steps.read().map(|s| *s).unwrap_or(DEFAULT_STEPS),
+        routes: std::array::from_fn(|i| {
+            let r = &p.routes[i];
+            Route { src: r.src.value().clamp(0, SOURCES as i32) as u8, dst: r.dst.value().max(0) as u16, amt: r.amt.value() }
+        }),
+    }
+}
+
+/// An empty rack, every effect at its defaults.
+pub fn empty_fx() -> FxSet {
+    FxSet {
+        slots: [0; SLOTS],
+        fx: std::array::from_fn(|i| {
+            let s = &SPECS[i];
+            FxStrip { on: true, mode: s.def_mode as i32, k: s.knobs.map(|k| k.def), mix: s.mix }
+        }),
+    }
+}
+
+/// A random rack for Random: often empty or one effect, sometimes two or three, knobs kept away
+/// from their extremes and Mix moderate, so the synth stays in front.
+pub fn random_fx(r: &mut impl FnMut() -> f32) -> FxSet {
+    let mut set = empty_fx();
+    let n = match r() {
+        x if x < 0.3 => 0,
+        x if x < 0.65 => 1,
+        x if x < 0.9 => 2,
+        _ => 3,
+    };
+    let mut pool: Vec<usize> = (0..N).collect();
+    for slot in 0..n {
+        if pool.is_empty() {
+            break;
+        }
+        let fx = pool.remove(((r() * pool.len() as f32) as usize).min(pool.len() - 1));
+        set.slots[slot] = fx as u8 + 1;
+        let spec = &SPECS[fx];
+        let st = &mut set.fx[fx];
+        st.mode = ((r() * spec.modes.len() as f32) as usize).min(spec.modes.len() - 1) as i32;
+        for (j, k) in spec.knobs.iter().enumerate() {
+            let range = crate::fx_range(k);
+            let v = range.unnormalize(0.2 + 0.6 * r());
+            st.k[j] = if k.step > 0. { (v / k.step).round() * k.step } else { v }.clamp(k.min, k.max);
+        }
+        // Mix around the effect's own default (delays and reverbs stay low).
+        st.mix = (spec.mix * (0.6 + 0.6 * r())).clamp(10., 100.).round();
+    }
+    set
+}
+
+/// The FX tab as it is now.
+pub fn capture_fx(p: &AliasParams) -> FxSet {
+    FxSet {
+        slots: p.fx_slots.read().map(|s| *s).unwrap_or_default(),
+        fx: std::array::from_fn(|i| {
+            let f = &p.fx[i];
+            FxStrip { on: f.on.value(), mode: f.mode.value(), k: std::array::from_fn(|j| f.knob(j).value()), mix: f.mix.value() }
+        }),
     }
 }
 
@@ -243,12 +434,14 @@ pub fn to_json(name: &str, p: &Preset) -> String {
         "env_decay": p.env_decay,
         "lfo_rate": p.lfo_rate,
         "lfo_sync": p.lfo_sync,
-        "lfo_div": p.lfo_div,
+        "lfo_div": DIVISIONS[p.lfo_div.clamp(0, DIVISIONS.len() as i32 - 1) as usize].0,
         "lfo_depth": p.lfo_depth,
         "vel_amt": p.vel_amt,
         "wheel_amt": p.wheel_amt,
         "tilt": p.tilt,
         "spread": p.spread,
+        "wave": crate::engine::WAVES[p.wave.clamp(0, crate::engine::WAVES.len() as i32 - 1) as usize].to_lowercase(),
+        "drawn": p.drawn.map(|d| d.iter().map(|x| (x * 1000.).round() / 1000.).collect::<Vec<f32>>()),
         "cutoff": p.cutoff,
         "reso": p.reso,
         "attack": p.attack,
@@ -259,6 +452,40 @@ pub fn to_json(name: &str, p: &Preset) -> String {
         "mode": MODES[p.mode.clamp(0, 2) as usize],
         "output": p.output,
     });
+    let mut v = v;
+    if let Some(fx) = &p.fx {
+        let slots: Vec<serde_json::Value> = fx.slots.iter().map(|&s| match crate::slot_fx(s) {
+            Some(i) => SPECS[i].name.into(),
+            None => serde_json::Value::Null,
+        }).collect();
+        let effects: serde_json::Map<String, serde_json::Value> = SPECS.iter().zip(&fx.fx).map(|(spec, s)| {
+            let mut e = serde_json::json!({
+                "on": s.on,
+                "mode": spec.modes[(s.mode.max(0) as usize).min(spec.modes.len() - 1)],
+                "mix": s.mix,
+            });
+            for (k, val) in spec.knobs.iter().zip(s.k) {
+                e[k.name.to_lowercase()] = val.into();
+            }
+            (spec.name.to_lowercase(), e)
+        }).collect();
+        v["fx"] = serde_json::json!({ "slots": slots, "effects": effects });
+    }
+    if let Some(m) = &p.modset {
+        let routes: Vec<serde_json::Value> = m
+            .routes
+            .iter()
+            .filter(|r| r.src > 0)
+            .map(|r| serde_json::json!({ "source": crate::modulation::NAMES[(r.src as usize - 1).min(SOURCES - 1)], "target": crate::modulation::target_name(r.dst as usize), "amount": r.amt }))
+            .collect();
+        v["mod"] = serde_json::json!({
+            "lfo_rate": rate_name(m.lfo_rate), "lfo_shape": m.lfo_shape,
+            "env_attack_ms": m.env_att, "env_decay_ms": m.env_dec, "env_sustain": m.env_sus,
+            "steps_rate": rate_name(m.steps_rate), "steps": m.steps.to_vec(),
+            "random_rate": if m.rnd_rate <= 0 { "note" } else { rate_name(m.rnd_rate - 1) }, "random_smooth": m.rnd_smooth,
+            "routes": routes,
+        });
+    }
     serde_json::to_string_pretty(&v).unwrap_or_default()
 }
 
@@ -287,12 +514,21 @@ pub fn from_json(text: &str) -> Option<Saved> {
         env_decay: num("env_decay", b.env_decay, 0.005, 5.0),
         lfo_rate: num("lfo_rate", b.lfo_rate, 0.05, 20.0),
         lfo_sync: v.get("lfo_sync").and_then(|x| x.as_bool()).unwrap_or(false),
-        lfo_div: num("lfo_div", b.lfo_div as f32, 0.0, (DIVISIONS.len() - 1) as f32).round() as i32,
+        // A name (now), or an index in the old order (files from 0.2.1 and before).
+        lfo_div: match v.get("lfo_div") {
+            Some(serde_json::Value::String(t)) => DIVISIONS.iter().position(|d| d.0.eq_ignore_ascii_case(t.trim())).map_or(b.lfo_div, |i| i as i32),
+            Some(x) => x.as_f64().map_or(b.lfo_div, |n| OLD_DIVISION[(n.round() as i64).clamp(0, 8) as usize]),
+            None => b.lfo_div,
+        },
         lfo_depth: num("lfo_depth", b.lfo_depth, 0.0, 3.0),
         vel_amt: num("vel_amt", b.vel_amt, -2.0, 2.0),
         wheel_amt: num("wheel_amt", b.wheel_amt, -4.0, 4.0),
         tilt: num("tilt", b.tilt, 0.3, 2.0),
         spread: num("spread", b.spread, 0.0, 1.0),
+        wave: v.get("wave").and_then(|x| x.as_str()).and_then(|t| crate::engine::WAVES.iter().position(|w| w.eq_ignore_ascii_case(t))).map(|i| i as i32).unwrap_or(0),
+        drawn: v.get("drawn").and_then(|x| x.as_array()).filter(|a| a.len() == crate::engine::HARMONICS).map(|a| {
+            std::array::from_fn(|i| a[i].as_f64().unwrap_or(0.0).clamp(0.0, 1.0) as f32)
+        }),
         cutoff: num("cutoff", b.cutoff, 100.0, 20_000.0),
         reso: num("reso", b.reso, 0.0, 1.0),
         attack: num("attack", b.attack, 0.001, 5.0),
@@ -302,8 +538,93 @@ pub fn from_json(text: &str) -> Option<Saved> {
         glide: num("glide", b.glide, 0.0, 2.0),
         mode,
         output: num("output", b.output, -24.0, 12.0),
+        fx: v.get("fx").map(fx_from_json),
+        modset: v.get("mod").map(mod_from_json),
     };
     Some(Saved { name, values })
+}
+
+fn rate_name(i: i32) -> &'static str {
+    crate::modulation::RATES[i.clamp(0, crate::modulation::RATES.len() as i32 - 1) as usize].0
+}
+
+/// A MOD rate from a preset file: a name (now), or an index in the old fast-to-slow order.
+fn rate_from(v: Option<&serde_json::Value>, d: i32, note: bool) -> i32 {
+    let rates = crate::modulation::RATES;
+    match v {
+        Some(serde_json::Value::String(t)) if note && t.eq_ignore_ascii_case("note") => 0,
+        Some(serde_json::Value::String(t)) => rates.iter().position(|r| r.0.eq_ignore_ascii_case(t.trim())).map_or(d, |i| i as i32 + note as i32),
+        Some(x) => x.as_f64().map_or(d, |n| if note { old_rnd_rate(n.round() as i32) } else { old_mod_rate(n.round() as i32) }),
+        None => d,
+    }
+}
+
+/// The MOD tab from a preset file: routes found by source and target name, values clamped.
+fn mod_from_json(v: &serde_json::Value) -> ModSet {
+    let e = EMPTY_MOD;
+    let num = |k: &str, d: f32, lo: f32, hi: f32| v.get(k).and_then(|x| x.as_f64()).map(|x| x as f32).filter(|x| x.is_finite()).unwrap_or(d).clamp(lo, hi);
+    let mut m = ModSet {
+        lfo_rate: rate_from(v.get("lfo_rate"), e.lfo_rate, false),
+        lfo_shape: num("lfo_shape", e.lfo_shape as f32, 0., 3.).round() as i32,
+        env_att: num("env_attack_ms", e.env_att, 0.5, 2000.),
+        env_dec: num("env_decay_ms", e.env_dec, 5., 5000.),
+        env_sus: num("env_sustain", e.env_sus, 0., 100.),
+        steps_rate: rate_from(v.get("steps_rate"), e.steps_rate, false),
+        rnd_rate: rate_from(v.get("random_rate"), e.rnd_rate, true),
+        rnd_smooth: num("random_smooth", e.rnd_smooth, 0., 100.),
+        steps: e.steps,
+        routes: e.routes,
+    };
+    if let Some(st) = v.get("steps").and_then(|s| s.as_array()) {
+        for (d, x) in m.steps.iter_mut().zip(st) {
+            if let Some(x) = x.as_f64().filter(|x| x.is_finite()) {
+                *d = (x as f32).clamp(0., 1.);
+            }
+        }
+    }
+    let mut n = 0;
+    for r in v.get("routes").and_then(|r| r.as_array()).into_iter().flatten() {
+        let src = r.get("source").and_then(|s| s.as_str()).and_then(|s| crate::modulation::NAMES.iter().position(|n| n.eq_ignore_ascii_case(s)));
+        let dst = r.get("target").and_then(|s| s.as_str()).and_then(|s| (0..TARGETS).find(|&t| crate::modulation::target_name(t).eq_ignore_ascii_case(s)));
+        let amt = r.get("amount").and_then(|a| a.as_f64()).filter(|a| a.is_finite()).unwrap_or(0.) as f32;
+        if let (Some(src), Some(dst), true) = (src, dst, n < ROUTES) {
+            m.routes[n] = Route { src: src as u8 + 1, dst: dst as u16, amt: amt.clamp(-100., 100.) };
+            n += 1;
+        }
+    }
+    m
+}
+
+/// The FX tab from a preset file: unknown effects and slots left empty, values clamped.
+fn fx_from_json(v: &serde_json::Value) -> FxSet {
+    let mut slots = [0u8; SLOTS];
+    if let Some(list) = v.get("slots").and_then(|s| s.as_array()) {
+        for (slot, name) in slots.iter_mut().zip(list) {
+            if let Some(i) = name.as_str().and_then(|n| SPECS.iter().position(|s| s.name.eq_ignore_ascii_case(n))) {
+                *slot = i as u8 + 1;
+            }
+        }
+    }
+    let fx = std::array::from_fn(|i| {
+        let spec = &SPECS[i];
+        let e = v.get("effects").and_then(|e| e.get(spec.name.to_lowercase()));
+        let get = |key: &str| e.and_then(|e| e.get(key));
+        let mode = get("mode")
+            .and_then(|m| m.as_str())
+            .and_then(|m| spec.modes.iter().position(|x| x.eq_ignore_ascii_case(m)))
+            .unwrap_or(spec.def_mode) as i32;
+        let num = |key: &str, d: f32, lo: f32, hi: f32| get(key).and_then(|x| x.as_f64()).map(|x| x as f32).filter(|x| x.is_finite()).unwrap_or(d).clamp(lo, hi);
+        FxStrip {
+            on: get("on").and_then(|x| x.as_bool()).unwrap_or(true),
+            mode,
+            k: std::array::from_fn(|j| {
+                let k = &spec.knobs[j];
+                num(&k.name.to_lowercase(), k.def, k.min, k.max)
+            }),
+            mix: num("mix", spec.mix, 0., 100.),
+        }
+    });
+    FxSet { slots: crate::clean_slots(slots), fx }
 }
 
 /// A name with no path characters or control characters, at most 40 characters.
@@ -466,12 +787,15 @@ pub fn random(mut r: impl FnMut() -> f32, name: &'static str) -> Preset {
         env_decay: 0.03 * (2.0f32 / 0.03).powf(r()),
         lfo_rate: 0.08 * (8.0f32 / 0.08).powf(r()),
         lfo_sync: false,
-        lfo_div: 2,
+        lfo_div: 3,
         lfo_depth: if r() > 0.4 { r() * r() * 1.2 } else { 0.0 },
         vel_amt: (r() - 0.5) * 1.5,
         wheel_amt: 1.0 + r() * 2.0,
         tilt: 0.5 + 0.9 * r(),
         spread: r(),
+        // Saw half the time; else any other wave, DRAWN with bars of its own.
+        wave: if r() < 0.5 { 0 } else { 1 + (r() * 7.0).min(6.99) as i32 },
+        drawn: None,
         cutoff: 2500.0 * (16_000.0f32 / 2500.0).powf(r()),
         reso: 0.4 * r(),
         attack: if pluck { 0.003 } else { 0.005 * (1.5f32 / 0.005).powf(r()) },
@@ -481,6 +805,8 @@ pub fn random(mut r: impl FnMut() -> f32, name: &'static str) -> Preset {
         glide: if r() > 0.7 { 0.05 + 0.6 * r() } else { 0.0 },
         mode: 0,
         output: -4.0,
+        fx: Some(random_fx(&mut r)),
+        modset: None,
     }
 }
 
@@ -572,6 +898,8 @@ pub fn settings(p: &Preset, tempo: f32) -> crate::engine::Settings {
         wheel_amt: p.wheel_amt,
         tilt: p.tilt,
         spread: p.spread,
+        wave: p.wave.clamp(0, crate::engine::WAVES.len() as i32 - 1) as usize,
+        drawn: p.drawn.unwrap_or(crate::engine::DEFAULT_DRAWN),
         cutoff: p.cutoff,
         reso: p.reso,
         attack: p.attack,

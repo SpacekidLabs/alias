@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: SG; src: url(sg.ttf); font-weight: 700; }
+@font-face { font-family: SM; src: url(mono.ttf); }
+:root { --paper:#f3ecdc; --blue:#1f3aa8; --red:#ff4a3d; --dark:#341e4e; --pink:#f4dccc; --grey:#e4e0d8; --hover:#d6d6de; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1000px; height: 400px; background: var(--paper); font-family: SG; font-weight: 700; color: var(--blue); overflow: hidden; position: relative; }
+.a { position: absolute; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+.t { position: absolute; white-space: nowrap; }
+.panel { position: absolute; background: var(--grey); border-radius: 18px; }
+</style></head><body><div id="root"></div>
+<script>
+const V = location.hash.slice(1) || 'G0';
+const root = document.getElementById('root');
+const add = h => root.insertAdjacentHTML('beforeend', h);
+const T = (x, y, s, size = 12, color = 'var(--blue)', align = 'left', extra = '') => {
+  const tx = align === 'center' ? 'translateX(-50%)' : align === 'right' ? 'translateX(-100%)' : '';
+  add(`<div class="t" style="left:${x}px;top:${y - size * 0.62}px;font-size:${size}px;color:${color};transform:${tx};${extra}">${s}</div>`);
+};
+const svg = (inner, z = 2) => add(`<svg class="a" style="left:0;top:0;z-index:${z};overflow:visible" width="1000" height="400">${inner}</svg>`);
+
+// ---- the styles: everything a control's look depends on ----
+const S = {
+  G0: { name: 'now', h: 42, sw: 2.5, r: 999, fs: 15, tabH: 24, tabSw: 2, segH: 30, segSw: 2, segFs: 15, knobR: 19, toneR: 17, tabs: 'pill', head: 'pill', fill: false },
+  G1: { name: 'slim', h: 30, sw: 1.5, r: 999, fs: 13, tabH: 22, tabSw: 1.5, segH: 24, segSw: 1.5, segFs: 12, knobR: 18, toneR: 18, tabs: 'pill', head: 'pill', fill: false },
+  G2: { name: 'flat bar', h: 30, sw: 1.5, r: 999, fs: 13, tabH: 24, tabSw: 1.5, segH: 24, segSw: 1.5, segFs: 12, knobR: 18, toneR: 18, tabs: 'underline', head: 'flat', fill: false },
+  G3: { name: 'soft fills', h: 30, sw: 0, r: 999, fs: 13, tabH: 24, tabSw: 0, segH: 24, segSw: 0, segFs: 12, knobR: 18, toneR: 18, tabs: 'joined', head: 'pill', fill: true },
+  G4: { name: 'square tags', h: 28, sw: 1.5, r: 7, fs: 13, tabH: 24, tabSw: 1.5, segH: 24, segSw: 1.5, segFs: 12, knobR: 18, toneR: 18, tabs: 'folder', head: 'pill', fill: false },
+}[V];
+
+// a button: outline (or soft fill), selected = blue
+function btn(x, y, w, h, label, on = false, fs = S.fs, r = S.r, sw = S.sw) {
+  const bg = on ? 'var(--blue)' : S.fill ? 'var(--grey)' : 'var(--paper)';
+  const border = sw ? `border:${sw}px solid var(--blue);` : '';
+  add(`<div class="a" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${Math.min(r, h / 2)}px;${border}background:${bg};color:${on ? 'var(--paper)' : 'var(--blue)'};font-size:${fs}px">${label}</div>`);
+}
+// segments: one joined control
+function seg(x, y, w, h, items, on, fs = S.segFs) {
+  const r = Math.min(S.r, h / 2), sw = S.segSw;
+  const bg = S.fill ? 'var(--grey)' : 'var(--paper)';
+  let inner = items.map((s, i) => `<div style="flex:1;height:100%;display:flex;align-items:center;justify-content:center;${i ? (sw ? `border-left:${sw}px solid var(--blue);` : '') : ''}background:${i === on ? 'var(--blue)' : 'transparent'};color:${i === on ? 'var(--paper)' : 'var(--blue)'};${S.fill && i === on ? `border-radius:${r}px;` : ''}">${s}</div>`).join('');
+  add(`<div class="a" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${r}px;${sw ? `border:${sw}px solid var(--blue);` : ''}background:${bg};overflow:hidden;font-size:${fs}px;${S.fill ? 'padding:2px;' : ''}">${inner}</div>`);
+}
+function knob(x, y, a, r, label, val, small = false) {
+  const ang = (135 + 270 * a) * Math.PI / 180;
+  svg(`<circle cx="${x + 2}" cy="${y + 1.5}" r="${r}" fill="var(--red)"/><circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="var(--blue)" stroke-width="${S.sw ? 2.2 : 2.2}"/><line x1="${x}" y1="${y}" x2="${x + Math.cos(ang) * (r - 1)}" y2="${y + Math.sin(ang) * (r - 1)}" stroke="var(--blue)" stroke-width="3.2" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="2" fill="var(--blue)"/>`);
+  const lf = small ? 11.5 : 12, vf = small ? 12.5 : 13;
+  T(x, y + r + 13, label, lf, 'var(--blue)', 'center'); T(x, y + r + 30, val, vf, 'var(--blue)', 'center');
+}
+
+// ---- header ----
+function logo(x0 = 18, size = 46) {
+  add(`<div class="t" style="left:${x0 + 3}px;top:${17 + (46 - size) / 2}px;font-size:${size}px;color:var(--blue)">ALIAS</div>`);
+  add(`<div class="t" style="left:${x0}px;top:${15 + (46 - size) / 2}px;font-size:${size}px;color:var(--red);mix-blend-mode:multiply">ALIAS</div>`);
+  const lx = x0 + size * 3.21;
+  add(`<div class="a" style="left:${lx}px;top:26px;width:1px;height:32px;background:rgba(52,30,78,.45)"></div>`);
+  let d = ''; for (let i = 0; i <= 200; i++) { const t = i / 200 * Math.PI * 2; d += (i ? 'L' : 'M') + (lx + 20 + 9 * Math.cos(3 * t)).toFixed(1) + ' ' + (42 + 9 * Math.sin(2 * t)).toFixed(1); }
+  svg(`<path d="${d}" fill="none" stroke="var(--dark)" stroke-width="1.2"/>`);
+  add(`<div class="t" style="left:${lx + 33}px;top:33px;font-family:SM;font-size:11px;color:var(--dark);letter-spacing:1.6px;line-height:1.05">SPACEKID<br><span style="letter-spacing:5px;font-size:6px">LABS</span></div>`);
+}
+function header() {
+  logo();
+  const H = S.h, y = 42 - H / 2;
+  if (S.head === 'flat') {
+    // one field for the preset; the rest is quiet text and a small segment
+    add(`<div class="a" style="left:270px;top:${y}px;width:250px;height:${H}px;border-radius:${H / 2}px;background:var(--grey);justify-content:space-between;padding:0 14px;font-size:14px"><span style="color:var(--red)">‹</span>Tracked Metal<span style="color:var(--red)">›</span></div>`);
+    T(540, 42, 'Save', 13); T(585, 42, 'Random', 13);
+    add(`<div class="a" style="left:576px;top:34px;width:1px;height:16px;background:rgba(31,58,168,.3)"></div>`);
+    seg(668, 42 - S.segH / 2, 168, S.segH, ['Poly', 'Mono', 'Legato'], 0);
+    add(`<div class="a" style="left:852px;top:${42 - S.segH / 2}px;width:130px;height:${S.segH}px;border-radius:12px;border:1.5px solid var(--blue);font-size:12px;gap:7px"><span style="width:8px;height:8px;border-radius:50%;background:var(--red)"></span>MTS-ESP on</div>`);
+    return;
+  }
+  const big = S === undefined ? 0 : 0;
+  const pw = S.h >= 40 ? 236 : 250;
+  add(`<div class="a" style="left:270px;top:${y}px;width:${pw}px;height:${H}px;border-radius:${Math.min(S.r, H / 2)}px;${S.sw ? `border:${S.sw}px solid var(--blue);` : ''}background:${S.fill ? 'var(--grey)' : 'var(--paper)'};justify-content:space-between;padding:0 14px;font-size:${S.fs + 1}px"><span style="color:var(--red);font-size:${S.fs + 6}px">‹</span>Tracked Metal<span style="color:var(--red);font-size:${S.fs + 6}px">›</span></div>`);
+  let x = 270 + pw + 10;
+  const sw = S.h >= 40 ? 66 : 58, rw = S.h >= 40 ? 90 : 74;
+  btn(x, y, sw, H, 'Save'); x += sw + 8;
+  btn(x, y, rw, H, 'Random'); x += rw + 10;
+  const segw = S.h >= 40 ? 182 : 168;
+  if (S.h >= 40) { // the built one: full-height segment
+    add(`<div class="a" style="left:${x}px;top:${y}px;width:${segw}px;height:${H}px;border-radius:${H / 2}px;border:2.5px solid var(--blue);overflow:hidden;font-size:15px"><div style="flex:1;height:100%;display:flex;align-items:center;justify-content:center;background:var(--blue);color:var(--paper)">Poly</div><div style="flex:1;height:100%;display:flex;align-items:center;justify-content:center;border-left:2.5px solid var(--blue)">Mono</div><div style="flex:1;height:100%;display:flex;align-items:center;justify-content:center;border-left:2.5px solid var(--blue)">Legato</div></div>`);
+  } else seg(x, y, segw, H, ['Poly', 'Mono', 'Legato'], 0, S.fs);
+  x += segw + 10;
+  btn(x, y, 982 - x, H, 'MTS-ESP', true);
+}
+
+// ---- spectrum ----
+function spectrum() {
+  add(`<div class="a" style="left:18px;top:74px;width:964px;height:52px;background:var(--pink);border-radius:16px"></div>`);
+  let s = `<line x1="40" y1="120" x2="960" y2="120" stroke="var(--blue)" stroke-width="1.5"/><rect x="35" y="92" width="5" height="28" fill="var(--red)"/><rect x="960" y="92" width="5" height="28" fill="var(--red)"/>`;
+  [[150, 20], [270, 16], [380, 13], [500, 11], [622, 9], [742, 8], [862, 7], [960, 6]].forEach(([x, h], i) => s += `<rect x="${x}" y="${120 - h}" width="6" height="${h}" rx="3" fill="var(--red)"/>`);
+  svg(s);
+  T(44, 87, '0 Hz', 13); T(500, 87, 'rate = 14.00 × 110 Hz = 1.54 kHz', 13, 'var(--blue)', 'center'); T(965, 87, '770 Hz = RATE / 2', 13, 'var(--blue)', 'right');
+}
+
+// ---- tabs ----
+function tabs() {
+  const names = ['SYNTH', 'FX', 'MOD'], y = 131;
+  if (S.tabs === 'pill') { let x = 18; names.forEach((n, i) => { const w = S.h >= 40 ? [84, 66, 78][i] : [70, 46, 54][i]; btn(x, y + (24 - S.tabH) / 2, w, S.tabH, n, i === 0, 12, 999, S.tabSw); x += w + 6; }); }
+  if (S.tabs === 'underline') { let x = 22; names.forEach((n, i) => { T(x, y + 11, n, 13, 'var(--blue)', 'left', i ? 'opacity:.55' : ''); if (!i) add(`<div class="a" style="left:${x}px;top:${y + 21}px;width:44px;height:3px;border-radius:2px;background:var(--red)"></div>`); x += [62, 40, 50][i]; }); }
+  if (S.tabs === 'joined') seg(18, y, 180, S.tabH, names, 0, 12);
+  if (S.tabs === 'folder') { // tabs that sit on the panels' edge
+    let x = 30; names.forEach((n, i) => { const w = [64, 40, 48][i]; add(`<div class="a" style="left:${x}px;top:${y + 1}px;width:${w}px;height:28px;border-radius:7px 7px 0 0;background:${i ? 'transparent' : 'var(--grey)'};font-size:12px;${i ? 'opacity:.55;' : ''}padding-bottom:4px">${n}</div>`); x += w + 4; });
+  }
+}
+
+// ---- the SYNTH page ----
+function synth() {
+  const top = 160, ph = 228;
+  [[18, 400, 'RATE'], [430, 250, 'TONE'], [692, 290, 'PLAY']].forEach(([x, w, n]) => { add(`<div class="panel" style="left:${x}px;top:${top}px;width:${w}px;height:${ph}px"></div>`); T(x + 14, 178, n, 15, 'var(--red)'); });
+  if (S.tabs === 'folder') add(`<div class="a" style="left:30px;top:158px;width:64px;height:6px;background:var(--grey)"></div>`);
+  const sh = S.segH, sy = 178 - sh / 2;
+  if (S.h >= 40) {
+    // the built one
+    add(`<div class="a" style="left:72px;top:${sy}px;width:140px;height:${sh}px;border-radius:15px;border:2px solid var(--blue);overflow:hidden;font-size:15px"><div style="flex:1;height:100%;display:flex;align-items:center;justify-content:center">Fixed</div><div style="flex:1;height:100%;display:flex;align-items:center;justify-content:center;background:var(--blue);color:var(--paper);border-left:2px solid var(--blue)">Tracked</div></div>`);
+    add(`<div class="a" style="left:312px;top:${sy}px;width:100px;height:${sh}px;border-radius:15px;border:2px solid var(--blue);overflow:hidden;font-size:15px"><div style="flex:1;height:100%;display:flex;align-items:center;justify-content:center;background:var(--blue);color:var(--paper)">Free</div><div style="flex:1;height:100%;display:flex;align-items:center;justify-content:center;border-left:2px solid var(--blue)">Sync</div></div>`);
+    T(218, 178, 'ratio × note', 12);
+  } else {
+    seg(70, sy, 120, sh, ['Fixed', 'Tracked'], 1); T(198, 178, 'ratio × note', 11.5, 'var(--blue)', 'left', 'opacity:.7');
+    seg(322, sy, 84, sh, ['Free', 'Sync'], 0);
+  }
+  const R = S.knobR;
+  const rx = i => 18 + 50 * (2 * i + 1), px = i => 692 + 290 / 6 * (2 * i + 1);
+  [['RATIO', rx(0), 228, .55, '14.00×'], ['ENV', rx(1), 228, .3, '-1.50 oct'], ['ENV DECAY', rx(2), 228, .6, '2.00 s'], ['LFO RATE', rx(3), 228, .4, '1.00 Hz'],
+   ['LFO DEPTH', rx(0), 318, .1, '0.00 oct'], ['VELOCITY', rx(1), 318, .5, '0 oct'], ['WHEEL', rx(2), 318, .62, '+1.00 oct'],
+   ['ATTACK', px(0), 228, .1, '10 ms'], ['DECAY', px(1), 228, .45, '1.20 s'], ['SUSTAIN', px(2), 228, .6, '60%'],
+   ['RELEASE', px(0), 318, .4, '500 ms'], ['GLIDE', px(1), 318, 0, '0 ms'], ['OUTPUT', px(2), 318, .7, '-8.5 dB']].forEach(([n, x, y, a, v]) => knob(x, y, a, R, n, v));
+  // TONE: stepper, screen, knobs in a row
+  const stH = S.h >= 40 ? 24 : 22;
+  add(`<div class="a" style="left:500px;top:${178 - stH / 2}px;width:150px;height:${stH}px;border-radius:${Math.min(S.r, stH / 2)}px;${S.sw ? `border:${S.h >= 40 ? 2 : 1.5}px solid var(--blue);` : ''}background:${S.fill ? 'var(--paper)' : 'var(--paper)'};justify-content:space-between;padding:0 10px;font-size:12px"><span style="color:var(--red);font-size:15px">‹</span>SAW<span style="color:var(--red);font-size:15px">›</span></div>`);
+  add(`<div class="a" style="left:444px;top:194px;width:222px;height:${S.h >= 40 ? 72 : 66}px;border-radius:12px;background:var(--pink)"></div>`);
+  let b = ''; const bw = 206 / 40, bot = S.h >= 40 ? 258 : 252, hh = S.h >= 40 ? 44 : 40;
+  for (let k = 1; k <= 40; k++) { const a = Math.sqrt(1 / k); b += `<rect x="${452 + (k - 1) * bw + bw * .2}" y="${bot - a * hh}" width="${bw * .6}" height="${a * hh}" rx="1.2" fill="var(--blue)"/>`; }
+  svg(b);
+  if (S.h >= 40) T(658, 206, 'drag to draw your own', 10, 'var(--blue)', 'right', 'opacity:.55');
+  const tx = i => 430 + 250 / 8 * (2 * i + 1), ty = S.h >= 40 ? 302 : 300;
+  [['TILT', .25, '0.70'], ['SPREAD', .4, '40%'], ['CUTOFF', .6, '14.00 kHz'], ['RESO', .1, '10%']].forEach(([n, a, v], i) => knob(tx(i), ty, a, S.toneR, n, v, true));
+}
+
+header(); spectrum(); tabs(); synth();
+</script></body></html>

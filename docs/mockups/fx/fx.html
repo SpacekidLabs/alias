@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: SG; src: url(sg.ttf); font-weight: 700; }
+@font-face { font-family: SM; src: url(mono.ttf); }
+:root { --paper:#f3ecdc; --blue:#1f3aa8; --red:#ff4a3d; --dark:#341e4e; --pink:#f4dccc; --grey:#e4e0d8; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1000px; height: 400px; background: var(--paper); font-family: SG; font-weight: 700; color: var(--blue); overflow: hidden; position: relative; }
+.abs { position: absolute; }
+.pill { position: absolute; border: 2px solid var(--blue); border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+.seg { position: absolute; border: 2px solid var(--blue); border-radius: 999px; display: flex; overflow: hidden; font-size: 14px; }
+.seg div { flex: 1; display: flex; align-items: center; justify-content: center; border-left: 2px solid var(--blue); padding: 0 10px; }
+.seg div:first-child { border-left: 0; }
+.seg .on { background: var(--blue); color: var(--paper); }
+.wm { position: absolute; left: 16px; top: 13px; font-size: 40px; letter-spacing: -1px; color: var(--red); text-shadow: 3px 3px 0 var(--blue); line-height: 1; mix-blend-mode: multiply; }
+.strip { position: absolute; left: 16px; top: 66px; width: 968px; height: 70px; background: var(--pink); border-radius: 12px; }
+.panel { position: absolute; background: var(--grey); border-radius: 14px; }
+.title { position: absolute; font-size: 13px; color: var(--red); letter-spacing: .5px; }
+.lab { position: absolute; font-size: 10px; text-align: center; width: 80px; line-height: 1.15; }
+.lab .v { font-size: 11px; display: block; }
+.dash { position: absolute; border: 2px dashed var(--blue); border-radius: 14px; opacity: .55; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; gap: 4px; }
+.dash .plus { font-size: 30px; line-height: 1; }
+.menu { position: absolute; background: var(--paper); border: 2px solid var(--blue); border-radius: 12px; padding: 6px; font-size: 13px; box-shadow: 4px 4px 0 rgba(31,58,168,.18); z-index: 5; }
+.menu div { padding: 3px 10px; border-radius: 8px; display: flex; align-items: center; gap: 8px; }
+.menu .hi { background: var(--pink); }
+.menu .used { opacity: .35; }
+.sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.small { font-size: 11px; }
+.mini { position: absolute; font-size: 10px; }
+.tag { position: absolute; border-radius: 6px; padding: 1px 7px; font-size: 12px; }
+</style></head>
+<body>
+<div id="root"></div>
+<script>
+const FX = {
+  PITCH:  { c:'#a48aa0', mode:'FOLLOW', big:['SHIFT','+7 st'], k:[['FORMANT','0 st'],['PUNCH','50%'],['GLIDE','120 ms']] },
+  COMP:   { c:'#ee9a7f', mode:'TAPE',   big:['INPUT','+8.0 dB'], k:[['RATIO','2:1'],['ATTACK','3.0 ms'],['RELEASE','200 ms']] },
+  DIODE:  { c:'#b99be8', mode:'GE-LED', big:['DRIVE','+18 dB'], k:[['CAP','22 nF'],['BIAS','0%'],['BLEND','35%']] },
+  FILTER: { c:'#b9c27a', mode:'LOW 24', big:['CUTOFF','840 Hz'], k:[['RES','40%'],['DRIVE','20%'],['GROWL','50%']] },
+  CRUSH:  { c:'#a9abb2', mode:'CODEC 4',big:['RATE','16.0 kHz'], k:[['DRIVE','0 dB'],['TONE','7.5 kHz'],['BITS','8 bit']] },
+  PHASER: { c:'#9fae5a', mode:'SYNC',   big:['DEPTH','76%'], k:[['CENTRE','725 Hz'],['FEEDBK','60%'],['DRIFT','50%']] },
+  FLANGER:{ c:'#d9c66e', mode:'SYNC',   big:['MANUAL','1.4 ms'], k:[['DEPTH','91%'],['FEEDBK','−80%'],['CROSS','100%']] },
+  CHORUS: { c:'#7fd6c4', mode:'GOLDEN', big:['RATE','0.42 Hz'], k:[['DEPTH','55%'],['WIDTH','70%'],['AGE','55%']] },
+  DELAY:  { c:'#8db8ee', mode:'TAPE',   big:['TIME','3/16'], k:[['FEEDBK','45%'],['TONE','7.0 kHz'],['WIDTH','70%']] },
+  REVERB: { c:'#e8d5ac', mode:'HALL',   big:['DECAY','2.4 s'], k:[['PRE','20 ms'],['TONE','6.5 kHz'],['DRIVE','0%']] },
+};
+const ORDER = Object.keys(FX);
+const CHAIN = ['DIODE','CHORUS','DELAY','REVERB'];
+const MIX = { DIODE:'100%', CHORUS:'40%', DELAY:'28%', REVERB:'20%' };
+const h = location.hash.slice(1).split('-');   // layout-state-option…  e.g. 1-full-5-riso-t1
+const [L, STATE] = h;
+const has = s => h.includes(s);
+const SLOTS = has('4') ? 4 : 5;
+const COL = has('tint');           // colour: riso (default) | tint
+const TABS = has('t2') ? 2 : 1;    // tab place
+const root = document.getElementById('root');
+const add = (html) => root.insertAdjacentHTML('beforeend', html);
+
+function knob(x, y, r, a, mod) { // a: 0..1
+  const ang = (-135 + 270 * a) * Math.PI / 180;
+  const ex = x + Math.sin(ang) * r * .85, ey = y - Math.cos(ang) * r * .85;
+  return `<svg class="abs" style="left:${x-r-3}px;top:${y-r-3}px;overflow:visible" width="${2*r+6}" height="${2*r+6}">
+    <g transform="translate(${r+3-x},${r+3-y})">
+    <circle cx="${x}" cy="${y}" r="${r}" fill="var(--red)" stroke="var(--blue)" stroke-width="2.2"/>
+    <line x1="${x}" y1="${y}" x2="${ex}" y2="${ey}" stroke="var(--blue)" stroke-width="${r>20?3.2:2.5}" stroke-linecap="round"/></g></svg>`;
+}
+function labelled(x, y, r, a, name, val) {
+  return knob(x, y, r, a) + `<div class="lab" style="left:${x-40}px;top:${y+r+4}px">${name}<span class="v">${val}</span></div>`;
+}
+function logo(x, y) {
+  let d = '';
+  for (let i = 0; i <= 200; i++) { const t = i / 200 * Math.PI * 2; d += (i ? 'L' : 'M') + (x + 11 + 10 * Math.cos(3 * t)).toFixed(2) + ' ' + (y + 11 + 9 * Math.sin(2 * t)).toFixed(2); }
+  return `<svg class="abs" style="left:0;top:0" width="1000" height="60"><path d="${d}" fill="none" stroke="var(--dark)" stroke-width="1.2"/></svg>
+  <div class="abs" style="left:${x+28}px;top:${y+1}px;font-family:SM;font-size:11px;color:var(--dark);letter-spacing:2.2px;line-height:1.05">SPACEKID<br><span style="letter-spacing:5.2px">LABS</span></div>`;
+}
+
+// ---------- header ----------
+function header(tab) {
+  add(`<div class="wm">ALIAS</div>`);
+  add(`<div class="abs" style="left:134px;top:16px;width:1.5px;height:32px;background:var(--dark)"></div>`);
+  add(logo(144, 21));
+  let x = 252;
+  if (TABS === 1) {
+    const n = STATE === 'empty' ? '' : `&nbsp;<span style="opacity:.7;font-size:12px">${CHAIN.length}</span>`;
+    add(`<div class="seg" style="left:${x}px;top:17px;width:120px;height:32px"><div class="${tab==='synth'?'on':''}">SYNTH</div><div class="${tab==='fx'?'on':''}">FX${n}</div></div>`);
+    x += 130;
+  }
+  const pw = TABS === 1 ? 172 : 250;
+  add(`<div class="pill" style="left:${x}px;top:15px;width:${pw}px;height:36px;justify-content:space-between;padding:0 14px"><span style="color:var(--red)">&lt;</span>Tracked Metal<span style="color:var(--red)">&gt;</span></div>`);
+  x += pw + 10;
+  add(`<div class="pill" style="left:${x}px;top:17px;width:50px;height:32px">Save</div>`); x += 58;
+  add(`<div class="pill" style="left:${x}px;top:17px;width:70px;height:32px">Random</div>`); x += 80;
+  const sw = 984 - 90 - x;
+  add(`<div class="seg" style="left:${x}px;top:17px;width:${sw}px;height:32px"><div class="on" style="padding:0 4px">Poly</div><div style="padding:0 4px">Mono</div><div style="padding:0 4px">Legato</div></div>`);
+  add(`<div class="pill" style="left:904px;top:17px;width:80px;height:32px;background:var(--blue);color:var(--paper)">MTS-ESP</div>`);
+}
+
+// ---------- folded bars strip ----------
+function strip(top, height) {
+  add(`<div class="strip" style="top:${top}px;height:${height}px"></div>`);
+  let s = `<svg class="abs" style="left:16px;top:${top}px" width="968" height="${height}">`;
+  const base = height - 12;
+  s += `<line x1="16" y1="${base}" x2="952" y2="${base}" stroke="var(--blue)" stroke-width="2"/>`;
+  const xs = [20,48,150,180,208,232,320,346,372,470,500,530,556,610,640,666,720,756,830,862,890,920,950];
+  xs.forEach((x, i) => {
+    const red = i % 3 !== 1;
+    const hh = [44,14,14,20,18,14,40,14,14,14,22,18,14,14,20,40,14,14,16,26,14,30,44][i] * (height / 70);
+    s += `<rect x="${x}" y="${base-hh}" width="5" height="${hh}" fill="${red?'var(--red)':'var(--blue)'}" opacity=".92"/>`;
+  });
+  s += `<text x="20" y="16" font-size="11" fill="var(--blue)">0 Hz</text><text x="484" y="16" font-size="11" fill="var(--blue)" text-anchor="middle">rate = 14.00 × 131 Hz, moved to 845 Hz</text><text x="948" y="16" font-size="11" fill="var(--blue)" text-anchor="end">423 Hz = RATE / 2</text></svg>`;
+  add(s);
+}
+
+// ---------- one effect strip (layout 1) ----------
+function fxStrip(x, y, w, hgt, name, i) {
+  const f = FX[name];
+  const bg = COL ? f.c : 'var(--grey)';
+  add(`<div class="panel" style="left:${x}px;top:${y}px;width:${w}px;height:${hgt}px;background:${bg}"></div>`);
+  add(`<div class="mini" style="left:${x+10}px;top:${y+9}px;opacity:.7">${i+1} ⠿</div>`);
+  add(`<div class="title" style="left:${x+32}px;top:${y+7}px;color:${COL?'var(--blue)':'var(--red)'}">${name}</div>`);
+  add(`<div class="abs" style="left:${x+w-40}px;top:${y+8}px;width:12px;height:12px;border-radius:50%;border:2px solid var(--blue);background:var(--blue)"></div>`);
+  add(`<div class="abs small" style="left:${x+w-20}px;top:${y+4}px;font-size:15px">×</div>`);
+  add(`<div class="pill" style="left:${x+10}px;top:${y+28}px;height:20px;padding:0 9px;font-size:11px;background:var(--paper)">${f.mode} ▾</div>`);
+  // big knob + 3 small
+  const cx = x + w / 2;
+  add(knob(cx, y + 82, 24, .62));
+  add(`<div class="lab" style="left:${cx-40}px;top:${y+110}px">${f.big[0]}<span class="v">${f.big[1]}</span></div>`);
+  const sp = (w - 20) / 3;
+  f.k.forEach((k, j) => {
+    const kx = x + 10 + sp * j + sp / 2;
+    add(knob(kx, y + 156, 12, [.3,.55,.7][j]));
+    add(`<div class="lab" style="left:${kx-40}px;top:${y+170}px;font-size:8.5px">${k[0]}<span class="v" style="font-size:9.5px">${k[1]}</span></div>`);
+  });
+  // mix
+  const m = parseInt(MIX[name]) / 100;
+  add(`<div class="mini" style="left:${x+10}px;top:${y+hgt-19}px">MIX</div>`);
+  add(`<div class="abs" style="left:${x+36}px;top:${y+hgt-15}px;width:${w-92}px;height:6px;border-radius:3px;background:var(--paper)"></div>`);
+  add(`<div class="abs" style="left:${x+36}px;top:${y+hgt-15}px;width:${(w-92)*m}px;height:6px;border-radius:3px;background:var(--red)"></div>`);
+  add(`<div class="abs" style="left:${x+30+(w-92)*m}px;top:${y+hgt-20}px;width:12px;height:16px;border-radius:4px;background:var(--blue)"></div>`);
+  add(`<div class="mini" style="left:${x+w-48}px;top:${y+hgt-20}px;font-size:11px;width:40px;text-align:right">${MIX[name]}</div>`);
+}
+
+function addMenu(x, y, used) {
+  let s = `<div class="menu" style="left:${x}px;top:${y}px;width:150px">`;
+  s += `<div style="font-size:10px;opacity:.7;padding-bottom:2px">ADD EFFECT</div>`;
+  ORDER.forEach(n => {
+    const u = used.includes(n);
+    s += `<div class="${n==='FILTER'?'hi':''} ${u?'used':''}"><span class="sw" style="background:${COL?FX[n].c:'var(--red)'}"></span>${n}${u?' <span style="font-size:10px;margin-left:auto">in</span>':''}</div>`;
+  });
+  return s + '</div>';
+}
+
+// ---------- layouts ----------
+function layout1() { // Strips: slots side by side under the bars strip
+  header('fx');
+  if (TABS === 2) strip(62, 42); else strip(62, 56);
+  const top = TABS === 2 ? 142 : 128, hgt = TABS === 2 ? 248 : 262, gap = 10, w = (968 - gap * (SLOTS - 1)) / SLOTS;
+  add(`<div class="mini" style="left:16px;top:${top-8}px;display:none"></div>`);
+  for (let i = 0; i < SLOTS; i++) {
+    const x = 16 + i * (w + gap);
+    const name = STATE === 'full' ? CHAIN[i] : null;
+    if (name) fxStrip(x, top, w, hgt, name, i);
+    else add(`<div class="dash" style="left:${x}px;top:${top}px;width:${w}px;height:${hgt}px"><span class="plus">+</span>add effect<span style="font-size:10px;opacity:.8">slot ${i+1}</span></div>`);
+  }
+  if (STATE === 'empty') add(`<div class="abs small" style="left:16px;top:${top+hgt-28}px;width:968px;text-align:center;opacity:0">.</div>`);
+  if (STATE === 'full' && SLOTS === 5) add(addMenu(16 + 4 * (w + gap) - 2, Math.min(top + 4, 146), CHAIN));
+  if (STATE === 'full' && SLOTS === 4) {/* all full */}
+  // signal arrows between strips
+  for (let i = 0; i < SLOTS - 1; i++) {
+    const x = 16 + (i + 1) * (w + gap) - gap / 2;
+    add(`<div class="abs" style="left:${x-5}px;top:${top+hgt/2-8}px;font-size:12px">›</div>`);
+  }
+}
+
+function layout2() { // Chain: a row of slot chips, the picked one open below
+  header('fx'); strip(62, 48);
+  const top = 120, cw = 176, gap = 22;
+  for (let i = 0; i < 5; i++) {
+    const x = 16 + i * (cw + gap);
+    const name = STATE === 'full' ? CHAIN[i] : null;
+    if (i) add(`<div class="abs" style="left:${x-17}px;top:${top+5}px;font-size:16px">→</div>`);
+    if (name) {
+      const sel = i === 2;
+      add(`<div class="pill" style="left:${x}px;top:${top}px;width:${cw}px;height:32px;justify-content:flex-start;padding:0 12px;gap:8px;${sel?'background:var(--blue);color:var(--paper)':''}"><span class="sw" style="background:${COL?FX[name].c:'var(--red)'};border:1.5px solid ${sel?'var(--paper)':'var(--blue)'}"></span>${i+1}  ${name}<span style="margin-left:auto;font-size:11px;opacity:.75">${MIX[name]}</span></div>`);
+    } else {
+      add(`<div class="pill" style="left:${x}px;top:${top}px;width:${cw}px;height:32px;border-style:dashed;opacity:${STATE==='empty'&&i===0?1:.55}">+ add</div>`);
+    }
+  }
+  const py = 164, ph = 226;
+  if (STATE === 'full') {
+    const f = FX.DELAY, bg = COL ? f.c : 'var(--grey)';
+    add(`<div class="panel" style="left:16px;top:${py}px;width:968px;height:${ph}px;background:${bg}"></div>`);
+    add(`<div class="title" style="left:32px;top:${py+12}px;font-size:15px;color:${COL?'var(--blue)':'var(--red)'}">3 · DELAY</div>`);
+    add(`<div class="seg" style="left:130px;top:${py+8}px;width:330px;height:26px;font-size:12px;background:var(--paper)"><div class="on">TAPE</div><div>DIGITAL</div><div>DIODE</div><div>BBD</div><div>REVERSE</div></div>`);
+    add(`<div class="pill" style="left:850px;top:${py+8}px;width:60px;height:26px;font-size:12px;background:var(--blue);color:var(--paper)">ON</div>`);
+    add(`<div class="pill" style="left:918px;top:${py+8}px;width:52px;height:26px;font-size:12px;background:var(--paper)">✕</div>`);
+    // echo picture
+    let s = `<svg class="abs" style="left:32px;top:${py+48}px" width="300" height="160"><rect width="300" height="160" rx="10" fill="var(--paper)"/>`;
+    [0,1,2,3,4,5,6,7].forEach(j => { const hh = 120 * Math.pow(.62, j); s += `<rect x="${22+j*34}" y="${140-hh}" width="8" height="${hh}" fill="${j?'var(--red)':'var(--blue)'}"/>`; });
+    s += `<line x1="14" y1="140" x2="286" y2="140" stroke="var(--blue)" stroke-width="2"/><text x="14" y="20" font-size="11" fill="var(--blue)">3/16 · 45% back</text></svg>`;
+    add(s);
+    const ks = [['TIME','3/16',.45],['FEEDBK','45%',.45],['TONE','7.0 kHz',.66],['WIDTH','70%',.7],['MIX','28%',.28]];
+    ks.forEach((k, j) => add(labelled(400 + j * 118, py + 110, 28, k[2], k[0], k[1])));
+  } else {
+    add(`<div class="abs small" style="left:16px;top:${py}px">PICK AN EFFECT FOR SLOT 1</div>`);
+    const cw2 = (968 - 4 * 10) / 5, ch = 96;
+    ORDER.forEach((n, j) => {
+      const x = 16 + (j % 5) * (cw2 + 10), y = py + 22 + Math.floor(j / 5) * (ch + 10);
+      add(`<div class="panel" style="left:${x}px;top:${y}px;width:${cw2}px;height:${ch}px;background:${COL?FX[n].c:'var(--grey)'}"></div>`);
+      add(`<div class="title" style="left:${x+14}px;top:${y+12}px;font-size:15px;color:${COL?'var(--blue)':'var(--red)'}">${n}</div>`);
+      add(`<div class="abs small" style="left:${x+14}px;top:${y+34}px;opacity:.75;font-size:10.5px;width:${cw2-28}px">${f2(n)}</div>`);
+      add(`<div class="pill" style="left:${x+cw2-44}px;top:${y+ch-36}px;width:30px;height:24px;font-size:16px;background:var(--paper)">+</div>`);
+    });
+  }
+}
+function f2(n) { return ({PITCH:'shift, formant',COMP:'squash, punch',DIODE:'diode fuzz',FILTER:'low · band · high',CRUSH:'bits + rate',PHASER:'notches that sweep',FLANGER:'jet comb',CHORUS:'wide + wobbly',DELAY:'echoes',REVERB:'space'})[n]; }
+
+function layout3() { // Shelf: the ten on the left, drag into the rack on the right
+  header('fx'); strip(62, 48);
+  const top = 120, hgt = 270;
+  add(`<div class="panel" style="left:16px;top:${top}px;width:150px;height:${hgt}px"></div>`);
+  add(`<div class="title" style="left:30px;top:${top+10}px">EFFECTS</div>`);
+  ORDER.forEach((n, j) => {
+    const used = STATE === 'full' && CHAIN.includes(n);
+    add(`<div class="pill" style="left:28px;top:${top+32+j*23.5}px;width:126px;height:20px;font-size:11.5px;justify-content:flex-start;padding:0 8px;gap:7px;background:var(--paper);opacity:${used?.4:1}"><span class="sw" style="background:${COL?FX[n].c:'var(--red)'}"></span>${n}${used?'<span style="margin-left:auto;font-size:9px">in</span>':''}</div>`);
+  });
+  const x0 = 178, W = 984 - x0, gap = 10, w = (W - gap * (SLOTS - 1)) / SLOTS;
+  for (let i = 0; i < SLOTS; i++) {
+    const x = x0 + i * (w + gap);
+    const name = STATE === 'full' ? CHAIN[i] : null;
+    if (name) fxStrip(x, top, w, hgt, name, i);
+    else add(`<div class="dash" style="left:${x}px;top:${top}px;width:${w}px;height:${hgt}px"><span class="plus">⇠</span>drag an<br>effect here</div>`);
+  }
+  if (STATE === 'full') {
+    // FILTER being dragged in
+    add(`<div class="pill" style="left:${x0+4*(w+gap)+20}px;top:${top+110}px;width:120px;height:24px;font-size:12px;background:var(--paper);gap:7px;transform:rotate(-4deg);box-shadow:4px 4px 0 rgba(31,58,168,.2)"><span class="sw" style="background:${COL?FX.FILTER.c:'var(--red)'}"></span>FILTER</div>`);
+  }
+}
+
+function synthPage() { // the synth tab, to show where the switch sits (unchanged page)
+  header('synth');
+}
+
+if (L === '1') layout1();
+else if (L === '2') layout2();
+else if (L === '3') layout3();
+
+// folder tabs (tab place option 2): tabs on top of the lower area
+if (TABS === 2) {
+  // nudge: draw folder tabs over the strip's bottom edge
+  add(`<div class="abs" style="left:16px;top:112px;display:flex;gap:6px;z-index:4">
+    <div class="pill" style="position:static;height:24px;padding:0 14px;font-size:12px;background:var(--paper)">SYNTH</div>
+    <div class="pill" style="position:static;height:24px;padding:0 14px;font-size:12px;background:var(--blue);color:var(--paper)">FX ${STATE==='empty'?'':'4'}</div></div>
+    <div class="abs" style="left:16px;top:136px;width:968px;height:2px;background:var(--blue);opacity:.25"></div>`);
+}
+</script>
+</body></html>

@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: SG; src: url(sg.ttf); font-weight: 700; }
+@font-face { font-family: SM; src: url(mono.ttf); }
+:root { --paper:#f3ecdc; --blue:#1f3aa8; --red:#ff4a3d; --dark:#341e4e; --pink:#f4dccc; --grey:#e4e0d8; --hover:#d6d6de; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1000px; height: 400px; background: var(--paper); font-family: SG; font-weight: 700; color: var(--blue); overflow: hidden; position: relative; }
+.abs { position: absolute; }
+.pill { position: absolute; border: 2px solid var(--blue); border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 14px; white-space: nowrap; }
+.seg { position: absolute; border: 2px solid var(--blue); border-radius: 999px; display: flex; overflow: hidden; font-size: 12px; }
+.seg div { flex: 1; display: flex; align-items: center; justify-content: center; border-left: 2px solid var(--blue); padding: 0 6px; }
+.seg div:first-child { border-left: 0; }
+.seg .on { background: var(--blue); color: var(--paper); }
+.panel { position: absolute; background: var(--grey); border-radius: 18px; }
+.t { position: absolute; white-space: nowrap; }
+.menu { position: absolute; background: var(--paper); border: 2.5px solid var(--blue); border-radius: 12px; box-shadow: 3px 3px 0 var(--red); z-index: 5; }
+.num { position: absolute; width: 22px; height: 22px; border-radius: 50%; background: var(--blue); color: var(--paper); font-size: 12px; display: flex; align-items: center; justify-content: center; }
+.numo { position: absolute; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--blue); color: var(--blue); font-size: 12px; display: flex; align-items: center; justify-content: center; }
+</style></head>
+<body><div id="root"></div>
+<script>
+const h = location.hash.slice(1).split('-');
+const has = s => h.includes(s);
+const root = document.getElementById('root');
+const add = html => root.insertAdjacentHTML('beforeend', html);
+const T = (x, y, s, size = 12, color = 'var(--blue)', align = 'left', extra = '') => {
+  const tx = align === 'center' ? 'translateX(-50%)' : align === 'right' ? 'translateX(-100%)' : '';
+  add(`<div class="t" style="left:${x}px;top:${y - size * 0.62}px;font-size:${size}px;color:${color};transform:${tx};${extra}">${s}</div>`);
+};
+const svg = (inner, x = 0, y = 0, w = 1000, hh = 400, z = 1) => add(`<svg class="abs" style="left:${x}px;top:${y}px;z-index:${z};overflow:visible" width="${w}" height="${hh}">${inner}</svg>`);
+
+// ---- the built header + spectrum + tabs ----
+function header(tab) {
+  add(`<div class="t" style="left:21px;top:17px;font-size:46px;color:var(--blue)">ALIAS</div>`);
+  add(`<div class="t" style="left:18px;top:15px;font-size:46px;color:var(--red);mix-blend-mode:multiply">ALIAS</div>`);
+  add(`<div class="abs" style="left:166px;top:26px;width:1px;height:32px;background:rgba(52,30,78,.45)"></div>`);
+  let d = ''; for (let i = 0; i <= 200; i++) { const t = i / 200 * Math.PI * 2; d += (i ? 'L' : 'M') + (186 + 9 * Math.cos(3 * t)).toFixed(1) + ' ' + (42 + 9 * Math.sin(2 * t)).toFixed(1); }
+  svg(`<path d="${d}" fill="none" stroke="var(--dark)" stroke-width="1.2"/>`);
+  add(`<div class="t" style="left:199px;top:33px;font-family:SM;font-size:11px;color:var(--dark);letter-spacing:1.6px;line-height:1.05">SPACEKID<br><span style="letter-spacing:5px;font-size:6px">LABS</span></div>`);
+  add(`<div class="pill" style="left:270px;top:21px;width:236px;height:42px;border-width:2.5px;justify-content:space-between;padding:0 14px;font-size:16px"><span style="color:var(--red);font-size:22px">‹</span>Tracked Metal<span style="color:var(--red);font-size:22px">›</span></div>`);
+  add(`<div class="pill" style="left:516px;top:21px;width:66px;height:42px;border-width:2.5px;font-size:15px">Save</div>`);
+  add(`<div class="pill" style="left:592px;top:21px;width:90px;height:42px;border-width:2.5px;font-size:15px">Random</div>`);
+  add(`<div class="seg" style="left:692px;top:21px;width:182px;height:42px;border-width:2.5px;font-size:15px"><div class="on">Poly</div><div>Mono</div><div>Legato</div></div>`);
+  add(`<div class="pill" style="left:884px;top:21px;width:98px;height:42px;border-width:2.5px;background:var(--blue);color:var(--paper);font-size:15px">MTS-ESP</div>`);
+  // spectrum strip
+  add(`<div class="abs" style="left:18px;top:74px;width:964px;height:52px;background:var(--pink);border-radius:16px"></div>`);
+  let s = `<line x1="40" y1="120" x2="960" y2="120" stroke="var(--blue)" stroke-width="1.5"/><rect x="35" y="92" width="5" height="28" fill="var(--red)"/><rect x="960" y="92" width="5" height="28" fill="var(--red)"/>`;
+  [80,110,180,230,262,300,340,388,420,470,520,560,600,640,700,740,790,830,880,920].forEach((x, i) => { const hh = [24,6,8,12,6,20,7,9,6,18,6,8,6,14,6,9,6,16,6,10][i]; s += `<rect x="${x}" y="${120-hh}" width="6" height="${hh}" rx="3" fill="${i%3===1?'var(--blue)':'var(--red)'}"/>`; });
+  svg(s);
+  T(44, 87, '0 Hz', 13); T(500, 87, 'rate = 14.00 × 131 Hz, moved to 845 Hz', 13, 'var(--blue)', 'center'); T(965, 87, '423 Hz = RATE / 2', 13, 'var(--blue)', 'right');
+  // tabs
+  const tabs = [['SYNTH', 84], ['FX 2', 66], [has('play') ? 'MOD 6' : 'MOD 3', 78]];
+  let x = 18;
+  tabs.forEach(([n, w], i) => {
+    const on = (tab === 'synth' && i === 0) || (tab === 'fx' && i === 1) || (tab === 'mod' && i === 2);
+    add(`<div class="pill" style="left:${x}px;top:131px;width:${w}px;height:24px;font-size:12.5px;background:${on ? 'var(--blue)' : 'var(--paper)'};color:${on ? 'var(--paper)' : 'var(--blue)'}">${n}</div>`);
+    x += w + 6;
+  });
+}
+
+// ---- knobs ----
+function knob(x, y, a, r = 19, label = '', val = '', ring = null) {
+  const ang = (135 + 270 * a) * Math.PI / 180;
+  let s = '';
+  if (ring) { // modulation: a dashed arc from the value by the amount, and the source number
+    const [amt, n] = ring; const R = r + 7;
+    const a0 = 135 + 270 * a, a1 = 135 + 270 * Math.max(0, Math.min(1, a + amt));
+    const p = A => [x + R * Math.cos(A * Math.PI / 180), y + R * Math.sin(A * Math.PI / 180)];
+    const [x0, y0] = p(a0), [x1, y1] = p(a1);
+    s += `<path d="M${x0} ${y0} A${R} ${R} 0 ${Math.abs(a1 - a0) > 180 ? 1 : 0} ${a1 > a0 ? 1 : 0} ${x1} ${y1}" fill="none" stroke="var(--blue)" stroke-width="3" stroke-dasharray="4 3" stroke-linecap="round"/>`;
+    s += `<circle cx="${x + r + 4}" cy="${y - r - 2}" r="8" fill="var(--blue)"/><text x="${x + r + 4}" y="${y - r + 2}" font-size="10" fill="var(--paper)" text-anchor="middle" font-family="SG" font-weight="700">${n}</text>`;
+  }
+  s += `<circle cx="${x + 2}" cy="${y + 1.5}" r="${r}" fill="var(--red)"/><circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="var(--blue)" stroke-width="2.5"/>`;
+  s += `<line x1="${x}" y1="${y}" x2="${x + Math.cos(ang) * (r - 1)}" y2="${y + Math.sin(ang) * (r - 1)}" stroke="var(--blue)" stroke-width="3.5" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="2.2" fill="var(--blue)"/>`;
+  svg(s, 0, 0, 1000, 400, 2);
+  if (label) { T(x, y + 33, label, 12.5, 'var(--blue)', 'center'); T(x, y + 51, val, 13.5, 'var(--blue)', 'center'); }
+}
+
+function synthPage(rings, outline) {
+  const group = (x, w, title) => { add(`<div class="panel" style="left:${x}px;top:160px;width:${w}px;height:228px"></div>`); T(x + 14, 178, title, 15, 'var(--red)'); };
+  group(18, 430, 'RATE'); group(462, 200, 'TONE'); group(674, 308, 'PLAY');
+  add(`<div class="seg" style="left:76px;top:163px;width:150px;height:30px;font-size:15px"><div>Fixed</div><div class="on">Tracked</div></div>`);
+  T(234, 178, 'ratio × note', 12);
+  add(`<div class="seg" style="left:334px;top:163px;width:100px;height:30px;font-size:15px"><div class="on">Free</div><div>Sync</div></div>`);
+  const rx = i => 18 + 53.75 * (2 * i + 1), tx = i => 462 + 50 * (2 * i + 1), px = i => 674 + 308 / 6 * (2 * i + 1);
+  const ks = [
+    ['RATIO', rx(0), 228, .55, '14.00×'], ['ENV', rx(1), 228, .3, '-1.50 oct'], ['ENV DECAY', rx(2), 228, .6, '2.00 s'], ['LFO RATE', rx(3), 228, .4, '1.00 Hz'],
+    ['LFO DEPTH', rx(0), 318, .1, '0.00 oct'], ['VELOCITY', rx(1), 318, .5, '0 oct'], ['WHEEL', rx(2), 318, .62, '+1.00 oct'],
+    ['TILT', tx(0), 228, .25, '0.70'], ['SPREAD', tx(1), 228, .4, '40%'], ['CUTOFF', tx(0), 318, .45, '2.40 kHz'], ['RESO', tx(1), 318, .1, '10%'],
+    ['ATTACK', px(0), 228, .1, '10 ms'], ['DECAY', px(1), 228, .45, '1.20 s'], ['SUSTAIN', px(2), 228, .6, '60%'],
+    ['RELEASE', px(0), 318, .4, '500 ms'], ['GLIDE', px(1), 318, 0, '0 ms'], ['OUTPUT', px(2), 318, .7, '-8.5 dB'],
+  ];
+  ks.forEach(([n, x, y, a, v]) => {
+    if (outline) svg(`<rect x="${x - 40}" y="${y - 27}" width="80" height="88" rx="14" fill="${n === 'CUTOFF' ? 'rgba(255,74,61,.16)' : 'none'}" stroke="var(--red)" stroke-width="2" stroke-dasharray="5 4"/>`, 0, 0, 1000, 400, 1);
+    knob(x, y, a, 19, n, v, rings[n] || null);
+  });
+}
+
+// ---- the source pictures ----
+const W = (w, hh, kind) => { // a small picture of the source
+  let d = '';
+  for (let i = 0; i <= 80; i++) {
+    const u = i / 80, x = 4 + u * (w - 8);
+    let v;
+    if (kind === 'lfo') v = Math.sin(u * Math.PI * 4);
+    if (kind === 'env') v = u < .12 ? -1 + 2 * u / .12 : -1 + 2 * (.35 + .65 * Math.exp(-(u - .12) * 6));
+    if (kind === 'rnd') v = Math.sin(u * 23) * .5 + Math.sin(u * 7.3 + 1) * .45;
+    if (kind !== 'steps') d += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + (hh / 2 - v * (hh / 2 - 5)).toFixed(1);
+  }
+  let s = `<rect width="${w}" height="${hh}" rx="10" fill="var(--paper)"/>`;
+  if (kind === 'steps') { const st = [.8,.3,.55,.35,.9,.15,.6,.45,.7,.3,.85,.2,.5,.65,.25,.95]; const bw = (w - 12) / 16; st.forEach((v, i) => { s += `<rect x="${6 + i * bw + 1}" y="${hh - 5 - v * (hh - 12)}" width="${bw - 2}" height="${v * (hh - 12)}" rx="2" fill="${i === 6 ? 'var(--red)' : 'var(--blue)'}"/>`; }); }
+  else s += `<path d="${d}" fill="none" stroke="var(--blue)" stroke-width="2.5"/>` + (kind === 'lfo' || kind === 'rnd' ? `<line x1="${w * .38}" y1="4" x2="${w * .38}" y2="${hh - 4}" stroke="var(--red)" stroke-width="2"/>` : '');
+  return s;
+};
+const SRC = [
+  { n: 1, name: 'LFO', kind: 'lfo', ctl: () => ['segs', ['1/8', '1/4', '1/2'], 2, 'SIN · TRI · SAW · SQR'], targets: [['TONE · CUTOFF', 40], ['FX 1 DELAY · TIME', -15]] },
+  { n: 2, name: 'ENV', kind: 'env', sub: 'per note', ctl: () => ['vals', [['ATTACK', '8 ms'], ['DECAY', '600 ms'], ['SUSTAIN', '30%']]], targets: [['RATE · RATIO', 25]] },
+  { n: 3, name: 'STEPS', kind: 'steps', ctl: () => ['segs', ['1/16', '1/8', '1/4'], 1, 'DRAW'], targets: [] },
+  { n: 4, name: 'RANDOM', kind: 'rnd', sub: 'per note', ctl: () => ['vals', [['RATE', '1/4'], ['SMOOTH', '60%']]], targets: [['TONE · SPREAD', 55]] },
+];
+
+function amountBar(x, y, w, amt) {
+  const mid = x + w / 2;
+  add(`<div class="abs" style="left:${x}px;top:${y - 3}px;width:${w}px;height:6px;border-radius:3px;background:var(--paper)"></div>`);
+  const a = amt / 100 * w / 2;
+  add(`<div class="abs" style="left:${Math.min(mid, mid + a)}px;top:${y - 3}px;width:${Math.abs(a)}px;height:6px;border-radius:3px;background:var(--red)"></div>`);
+  add(`<div class="abs" style="left:${mid - 1}px;top:${y - 6}px;width:2px;height:12px;background:var(--blue);opacity:.5"></div>`);
+  add(`<div class="abs" style="left:${mid + a - 5}px;top:${y - 8}px;width:10px;height:16px;border-radius:4px;background:var(--blue)"></div>`);
+}
+
+function card(x, y, w, hh, s, opts = {}) {
+  add(`<div class="panel" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px"></div>`);
+  add(`<div class="num" style="left:${x + 10}px;top:${y + 8}px">${s.n}</div>`);
+  T(x + 38, y + 19, s.name, 15, 'var(--red)');
+  T(x + w - 12, y + 19, s.targets.length ? `${s.targets.length} TARGET${s.targets.length > 1 ? 'S' : ''}` : 'NO TARGET', 10, 'var(--blue)', 'right', 'opacity:.7');
+  const [kind, a, b, c] = s.ctl();
+  if (kind === 'segs') {
+    add(`<div class="seg" style="left:${x + 10}px;top:${y + 34}px;width:${a.length * 38}px;height:20px;font-size:10.5px">${a.map((t, i) => `<div class="${i === b ? 'on' : ''}">${t}</div>`).join('')}</div>`);
+    T(x + 18 + a.length * 38, y + 44, c, 9.5, 'var(--blue)', 'left', c === 'DRAW' ? 'opacity:.6' : '');
+  } else {
+    let xx = x + 12;
+    a.forEach(([k, v]) => { T(xx, y + 44, `<span style="font-size:8.5px;opacity:.7">${k}</span> ${v}`, 11); xx += k.length * 5.6 + v.length * 6.4 + 12; });
+  }
+  if (s.sub) T(x + 44 + s.name.length * 12.5, y + 19, s.sub, 10, 'var(--blue)', 'left', 'opacity:.6');
+  const ph = opts.compact ? 34 : 52;
+  svg(W(w - 20, ph, s.kind), x + 10, y + 60);
+  // targets
+  let ty = y + 60 + ph + 16;
+  s.targets.forEach(([n, amt]) => {
+    T(x + 12, ty, n, 10.5);
+    amountBar(x + 12, ty + 16, w - 70, amt);
+    T(x + w - 12, ty + 16, (amt > 0 ? '+' : '') + amt, 11.5, 'var(--blue)', 'right');
+    ty += opts.compact ? 30 : 34;
+  });
+  if (s.targets.length < 3) add(`<div class="pill" style="left:${x + 10}px;top:${ty - 8}px;width:${opts.pick ? 76 : 96}px;height:22px;font-size:11px;background:var(--paper);${opts.menuOpen ? 'background:var(--blue);color:var(--paper)' : ''}">${opts.pick ? 'PICK ◎' : '+ target'}</div>`);
+  if (s.targets.length === 0 && !opts.compact) T(x + 12, ty + 26, 'drag ' + s.n + ' onto any knob, or + target', 10, 'var(--blue)', 'left', 'opacity:.6');
+}
+
+// ---- layouts ----
+function layoutA(opts = {}) {
+  header('mod');
+  const play = has('play');
+  const n = 4, gap = 10, top = 160, hh = play ? 180 : 228, w = (964 - gap * (n - 1)) / n;
+  SRC.forEach((s, i) => card(18 + i * (w + gap), top, w, hh, s, { menuOpen: opts.menu && i === 0, compact: play }));
+  if (play) {
+    // What you play, as sources too: a slim row under the cards.
+    [['5', 'VELOCITY', '1 target: FX 1 · MIX +30'], ['6', 'KEY', 'no target'], ['7', 'WHEEL', '1 target: TONE · CUTOFF +60'], ['8', 'PRESSURE', 'no target']].forEach(([nn, name, t], i) => {
+      const x = 18 + i * (w + gap);
+      add(`<div class="panel" style="left:${x}px;top:${top + hh + 8}px;width:${w}px;height:40px;border-radius:14px"></div>`);
+      add(`<div class="num" style="left:${x + 10}px;top:${top + hh + 17}px">${nn}</div>`);
+      T(x + 38, top + hh + 28, name, 12.5, 'var(--red)');
+      T(x + w - 12, top + hh + 28, t, 9.5, 'var(--blue)', 'right', 'opacity:.75');
+    });
+  }
+  if (opts.menu) targetMenu(30, 120);
+}
+
+function layoutB() { // a list on the left, the picked source big on the right
+  header('mod');
+  const top = 160;
+  add(`<div class="panel" style="left:18px;top:${top}px;width:220px;height:228px"></div>`);
+  SRC.forEach((s, i) => {
+    const y = top + 10 + i * 54, sel = i === 0;
+    add(`<div class="abs" style="left:26px;top:${y}px;width:204px;height:48px;border-radius:12px;background:${sel ? 'var(--blue)' : 'var(--paper)'}"></div>`);
+    add(`<div class="${sel ? 'numo' : 'num'}" style="left:34px;top:${y + 13}px;${sel ? 'border-color:var(--paper);color:var(--paper)' : ''}">${s.n}</div>`);
+    T(64, y + 18, s.name, 14, sel ? 'var(--paper)' : 'var(--red)');
+    T(64, y + 35, s.targets.length + (s.targets.length === 1 ? ' target' : ' targets'), 10, sel ? 'var(--paper)' : 'var(--blue)', 'left', 'opacity:.75');
+    svg(W(70, 30, s.kind), 150, y + 9, 70, 30, 2);
+  });
+  const s = SRC[0];
+  add(`<div class="panel" style="left:248px;top:${top}px;width:734px;height:228px"></div>`);
+  add(`<div class="num" style="left:262px;top:${top + 10}px">1</div>`);
+  T(292, top + 21, 'LFO', 16, 'var(--red)');
+  add(`<div class="seg" style="left:340px;top:${top + 10}px;width:300px;height:24px;font-size:11.5px">${['1/16','1/8','1/4','1/2','1 BAR'].map((t, i) => `<div class="${i === 2 ? 'on' : ''}">${t}</div>`).join('')}</div>`);
+  add(`<div class="seg" style="left:650px;top:${top + 10}px;width:170px;height:24px;font-size:11.5px">${['SINE','TRI','SAW','SQR'].map((t, i) => `<div class="${i === 0 ? 'on' : ''}">${t}</div>`).join('')}</div>`);
+  add(`<div class="pill" style="left:830px;top:${top + 10}px;width:140px;height:24px;font-size:11.5px;background:var(--paper)">RETRIG: NOTE</div>`);
+  svg(W(330, 160, 'lfo'), 262, top + 50);
+  T(610, top + 60, 'DESTINATIONS', 11, 'var(--red)');
+  const ds = [['TONE · CUTOFF', 40], ['FX 1 DELAY · TIME', -15], ['PLAY · OUTPUT', 8]];
+  ds.forEach(([n, amt], i) => {
+    const y = top + 82 + i * 38;
+    T(610, y, n, 12);
+    amountBar(610, y + 16, 300, amt);
+    T(960, y + 16, (amt > 0 ? '+' : '') + amt, 12, 'var(--blue)', 'right');
+    T(968, y, '×', 14, 'var(--blue)', 'right');
+  });
+  add(`<div class="pill" style="left:610px;top:${top + 192}px;width:150px;height:24px;font-size:12px;background:var(--paper)">+ add destination</div>`);
+}
+
+function layoutC() { // matrix: sources small on top, a table of routes under them
+  header('mod');
+  const top = 160, gap = 10, w = (964 - 3 * gap) / 4;
+  SRC.forEach((s, i) => {
+    const x = 18 + i * (w + gap);
+    add(`<div class="panel" style="left:${x}px;top:${top}px;width:${w}px;height:70px"></div>`);
+    add(`<div class="num" style="left:${x + 10}px;top:${top + 8}px">${s.n}</div>`);
+    T(x + 38, top + 19, s.name, 14, 'var(--red)');
+    const [kind, a, b] = s.ctl();
+    T(x + w - 12, top + 19, kind === 'segs' ? a[b] : a.map(v => v[1]).join(' · '), 11, 'var(--blue)', 'right');
+    svg(W(w - 20, 30, s.kind), x + 10, top + 33, w - 20, 30, 2);
+  });
+  add(`<div class="panel" style="left:18px;top:${top + 80}px;width:964px;height:148px"></div>`);
+  T(34, top + 96, 'SOURCE', 10, 'var(--red)'); T(150, top + 96, 'DESTINATION', 10, 'var(--red)'); T(520, top + 96, 'AMOUNT', 10, 'var(--red)');
+  const rows = [[1, 'LFO', 'TONE · CUTOFF', 40], [1, 'LFO', 'FX 1 DELAY · TIME', -15], [2, 'ENV', 'RATE · RATIO', 25], [4, 'RANDOM', 'TONE · SPREAD', 55]];
+  rows.forEach(([n, name, dst, amt], i) => {
+    const y = top + 118 + i * 24;
+    add(`<div class="num" style="left:32px;top:${y - 10}px;width:18px;height:18px;font-size:10px">${n}</div>`);
+    T(56, y, name, 12);
+    add(`<div class="pill" style="left:146px;top:${y - 10}px;width:340px;height:20px;font-size:11.5px;justify-content:space-between;padding:0 10px;background:var(--paper)">${dst}<span>▾</span></div>`);
+    amountBar(520, y, 360, amt);
+    T(920, y, (amt > 0 ? '+' : '') + amt, 12, 'var(--blue)', 'right');
+    T(962, y, '×', 14, 'var(--blue)', 'right');
+  });
+  add(`<div class="pill" style="left:32px;top:${top + 210}px;width:110px;height:20px;font-size:11px;background:var(--paper);border-style:dashed">+ route</div>`);
+}
+
+function targetMenu(x, y) { // grouped: the synth's knobs by group, then the FX slots
+  const cols = [
+    ['RATE', ['RATIO', 'ENV', 'ENV DECAY', 'LFO RATE', 'LFO DEPTH']],
+    ['TONE', ['TILT', 'SPREAD', 'CUTOFF', 'RESO']],
+    ['PLAY', ['ATTACK', 'DECAY', 'SUSTAIN', 'RELEASE', 'GLIDE', 'OUTPUT']],
+    ['FX 1 · DELAY', ['TIME', 'FEEDBK', 'TONE', 'WIDTH', 'MIX']],
+    ['FX 2 · REVERB', ['DECAY', 'PRE', 'TONE', 'DRIVE', 'MIX']],
+  ];
+  const cw = 118, w = cols.length * cw + 12, hh = 6 * 22 + 60;
+  add(`<div class="menu" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px"></div>`);
+  T(x + 14, y + 16, 'SEND 1 LFO TO…', 11, 'var(--red)', 'left', 'z-index:6');
+  cols.forEach(([g, ks], c) => {
+    const cx = x + 8 + c * cw;
+    T(cx + 8, y + 36, g, 10, 'var(--blue)', 'left', 'opacity:.6;z-index:6');
+    ks.forEach((k, i) => {
+      const yy = y + 48 + i * 22;
+      const used = (g === 'TONE' && k === 'CUTOFF') || (g.startsWith('FX 1') && k === 'TIME');
+      const hi = g === 'TONE' && k === 'TILT';
+      if (hi) add(`<div class="abs" style="left:${cx}px;top:${yy}px;width:${cw - 8}px;height:21px;border-radius:7px;background:var(--hover);z-index:6"></div>`);
+      T(cx + 8, yy + 11, k + (used ? ' <span style="font-size:9px">✓</span>' : ''), 12.5, 'var(--blue)', 'left', `z-index:7;${used ? 'opacity:.4' : ''}`);
+    });
+  });
+}
+
+function pickDrag() { // drag a source's number onto a knob, on any tab
+  header('synth');
+  synthPage({ TILT: [.3, 4], RATIO: [.2, 2] }, false);
+  // the chip being dragged, over CUTOFF
+  add(`<div class="pill" style="left:470px;top:282px;width:76px;height:26px;font-size:12px;background:var(--paper);box-shadow:3px 3px 0 var(--red);z-index:9;gap:6px;transform:rotate(-3deg)"><span class="num" style="position:static;width:18px;height:18px;font-size:10px">1</span>LFO</div>`);
+  svg(`<circle cx="${462 + 50}" cy="318" r="30" fill="none" stroke="var(--red)" stroke-width="3"/>`, 0, 0, 1000, 400, 3);
+  // the MOD tab shows the numbers you can drag: a slim bar of the four
+  [['1', 'LFO'], ['2', 'ENV'], ['3', 'STEPS'], ['4', 'RANDOM']].forEach(([n, name], i) => {
+    const x = 270 + i * 88;
+    add(`<div class="pill" style="left:${x}px;top:131px;width:82px;height:24px;font-size:11px;background:var(--paper);gap:5px;justify-content:flex-start;padding-left:3px"><span class="num" style="position:static;width:18px;height:18px;font-size:10px">${n}</span>${name}</div>`);
+  });
+  T(630, 143, '← drag a number onto any knob, on any tab', 11, 'var(--blue)', 'left', 'opacity:.65');
+}
+
+function pickClick() { // PICK on a source, then click knobs
+  header('synth');
+  synthPage({ TILT: [.3, 4], RATIO: [.2, 2] }, true);
+  add(`<div class="pill" style="left:270px;top:131px;width:712px;height:24px;font-size:12px;background:var(--blue);color:var(--paper);gap:8px"><span class="numo" style="position:static;width:18px;height:18px;font-size:10px;border-color:var(--paper);color:var(--paper)">1</span>Click the knobs LFO should move (any tab). Click again to drop one. Esc or DONE when finished.<span style="margin-left:16px;background:var(--paper);color:var(--blue);border-radius:999px;padding:1px 10px">DONE</span></div>`);
+}
+
+const L = h[0];
+if (L === 'A') layoutA({ menu: has('menu') });
+if (L === 'B') layoutB();
+if (L === 'C') layoutC();
+if (L === 'drag') pickDrag();
+if (L === 'click') pickClick();
+
+// Sources b: the four + play sources you can also route
+if (has('play')) {
+  const top = 160, w = (964 - 30) / 4;
+  // shorten the cards and add a row of play chips under them
+}
+</script></body></html>

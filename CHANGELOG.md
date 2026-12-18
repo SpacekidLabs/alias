@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased (FX tab, not released)
+
+An FX tab: five slots after the synth, empty until you add something.
+
+- SYNTH | FX tabs under the spectrum; the FX tab shows how many effects are in.
+- "+ add effect" on an empty slot lists the five free SpaceKidLabs effects: DIODE, PHASER, CHORUS, DELAY, REVERB (MULTI's paid effects stay out of the open synths). Each can be in one slot.
+- A strip has its mode, main knob, three small knobs, MIX, an on dot and × (remove). Drag a strip's number onto another slot to swap them.
+- The engines are MULTI 0.0.18's own copies (engines/FROM.txt), with its CPU work and level makeup.
+- The sound runs slot 1 to 5 after OUTPUT and before the limiter, 6 dB lower inside the rack (ALIAS peaks hotter than the level MULTI's effects were tuned for) and back up after it. With nothing in a slot, ALIAS sounds bit for bit as before.
+- Presets carry the FX tab: loading one sets the rack (factory presets: empty), Random makes a new rack (often none, up to three). LOCK FX keeps yours.
+- DIODE's auto-gain glides instead of stepping when its knobs or a MOD route move (from ODD DIODE 0.0.3). The effects are MULTI 0.0.18's, which already has the speed-ups and the DIODE auto-gain.
+- Synced rates run slow to fast: the LFO's Sync divisions (2/1 1/1 1/2 1/4 1/4T 1/8 1/8T 1/16 1/16T, was 1/1 … 1/16 then the triplets then 2/1) and the MOD tab's rates (8 BARS … 1/16, was the other way). Old sessions and preset files keep the rate they had.
+- The spectrum strip has no text now (no Hz labels, no rate line, no harmonic numbers); the bars use the whole strip.
+- PHASER joins the FX tab (MULTI 0.0.38 made it free): FREE / SYNC / HITS, DEPTH, CENTRE, FEEDBK, DRIFT, MIX, with PHASER 0.0.2's signature sound. Old sessions, presets and MOD routes keep their effects.
+- An effect added to a slot opens at its default settings, not where it was last left.
+- Lighter preset changes: a preset (and Random) sends the DAW only the controls that change, not all ~120 (each one is an undo step, an automation point and a redraw in the host). Switching between factory presets now sends about 10–24.
+- Lighter on CPU, same sound: the synth works on 8 harmonics at once (SIMD), and harmonics a wave leaves silent (SQUARE's even ones, most of ORGAN's and OCTAVES') skip their sine. An 8-note chord costs about a third of what it did (every factory preset within −124 dB of before: float rounding). The window redraws 30 times a second while no note plays (60 while playing).
+- Lighter controls: header buttons 30 high, soft grey fills without outlines, a blue pill on the choice; SYNTH, FX and MOD in one joined control.
+- Eight waves for the oscillator: SAW (as before), SQUARE, TRIANGLE, PULSE, ORGAN, OCTAVES, HOLLOW and DRAWN. TONE shows the wave's harmonics: step with ‹ ›, click the name for the list, drag across the bars to draw your own. Each wave is a recipe of the 40 harmonics, so it still folds; TILT tilts any wave. Presets and Random carry the wave.
+- A MOD tab: LFO, ENV (per note), STEPS (draw them), RANDOM (per note or timed), and what you play: VELOCITY, KEY, WHEEL, PRESSURE. "+ target" lists every knob by RATE, TONE, PLAY and each FX slot; a moved knob shows a dashed ring and the source's number. Shared by all notes, updated every 32 samples.
+- Presets carry the MOD tab too (Random keeps your routes). LOCK MOD keeps yours.
+
 ## 0.2.1 (2026-12-15)
 
 Preset fixes.

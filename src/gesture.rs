@@ -33,6 +33,10 @@ fn context_of(setter: &ParamSetter) -> usize {
 
 /// Sets `p` to `v` as one edit that closes a little later (see [`finish`]).
 pub fn set<P: Param>(setter: &ParamSetter, p: &P, v: P::Plain) {
+    set_normalized(setter, p, p.preview_normalized(v));
+}
+
+fn set_normalized<P: Param>(setter: &ParamSetter, p: &P, normalized: f32) {
     let context = context_of(setter);
     let param = p.as_ptr();
     let mut open = OPEN.lock().unwrap_or_else(|e| e.into_inner());
@@ -41,7 +45,6 @@ pub fn set<P: Param>(setter: &ParamSetter, p: &P, v: P::Plain) {
     if already.is_none() {
         setter.begin_set_parameter(p);
     }
-    let normalized = p.preview_normalized(v);
     setter.set_parameter_normalized(p, normalized);
     match already {
         Some(i) => {
@@ -50,6 +53,23 @@ pub fn set<P: Param>(setter: &ParamSetter, p: &P, v: P::Plain) {
         }
         None => open.push(Open { context, param, normalized, since: Instant::now() }),
     }
+}
+
+/// Like [`set`], but does nothing when `p` already holds `v` and no edit of it is open, so a
+/// preset only sends the host the values that change (a preset touches ~120 parameters, most
+/// of them unchanged; each edit costs the host an undo step, automation and a redraw).
+pub fn set_if_changed<P: Param>(setter: &ParamSetter, p: &P, v: P::Plain) {
+    let normalized = p.preview_normalized(v);
+    if p.unmodulated_normalized_value() == normalized {
+        let context = context_of(setter);
+        let param = p.as_ptr();
+        let open = OPEN.lock().unwrap_or_else(|e| e.into_inner());
+        // An open edit may still be on its way to the host with another value: send this one.
+        if !open.iter().any(|o| o.context == context && o.param == param) {
+            return;
+        }
+    }
+    set_normalized(setter, p, normalized);
 }
 
 /// Call once per editor frame: closes the edits of this editor that have been open long

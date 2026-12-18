@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: SG; src: url(sg.ttf); font-weight: 700; }
+@font-face { font-family: SM; src: url(mono.ttf); }
+:root { --paper:#f3ecdc; --blue:#1f3aa8; --red:#ff4a3d; --dark:#341e4e; --pink:#f4dccc; --grey:#e4e0d8; --hover:#d6d6de; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1000px; height: 400px; background: var(--paper); font-family: SG; font-weight: 700; color: var(--blue); overflow: hidden; position: relative; }
+.abs { position: absolute; }
+.pill { position: absolute; border: 2px solid var(--blue); border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 14px; white-space: nowrap; }
+.seg { position: absolute; border: 2px solid var(--blue); border-radius: 999px; display: flex; overflow: hidden; font-size: 12px; }
+.seg div { flex: 1; display: flex; align-items: center; justify-content: center; border-left: 2px solid var(--blue); padding: 0 6px; }
+.seg div:first-child { border-left: 0; }
+.seg .on { background: var(--blue); color: var(--paper); }
+.panel { position: absolute; background: var(--grey); border-radius: 18px; }
+.t { position: absolute; white-space: nowrap; }
+.menu { position: absolute; background: var(--paper); border: 2.5px solid var(--blue); border-radius: 12px; box-shadow: 3px 3px 0 var(--red); z-index: 5; }
+.num { position: absolute; width: 22px; height: 22px; border-radius: 50%; background: var(--blue); color: var(--paper); font-size: 12px; display: flex; align-items: center; justify-content: center; }
+.numo { position: absolute; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--blue); color: var(--blue); font-size: 12px; display: flex; align-items: center; justify-content: center; }
+</style></head>
+<body><div id="root"></div>
+<script>
+const h = location.hash.slice(1).split('-');
+const has = s => h.includes(s);
+const root = document.getElementById('root');
+const add = html => root.insertAdjacentHTML('beforeend', html);
+const T = (x, y, s, size = 12, color = 'var(--blue)', align = 'left', extra = '') => {
+  const tx = align === 'center' ? 'translateX(-50%)' : align === 'right' ? 'translateX(-100%)' : '';
+  add(`<div class="t" style="left:${x}px;top:${y - size * 0.62}px;font-size:${size}px;color:${color};transform:${tx};${extra}">${s}</div>`);
+};
+const svg = (inner, x = 0, y = 0, w = 1000, hh = 400, z = 1) => add(`<svg class="abs" style="left:${x}px;top:${y}px;z-index:${z};overflow:visible" width="${w}" height="${hh}">${inner}</svg>`);
+
+// ---- the built header + spectrum + tabs ----
+function header(tab) {
+  add(`<div class="t" style="left:21px;top:17px;font-size:46px;color:var(--blue)">ALIAS</div>`);
+  add(`<div class="t" style="left:18px;top:15px;font-size:46px;color:var(--red);mix-blend-mode:multiply">ALIAS</div>`);
+  add(`<div class="abs" style="left:166px;top:26px;width:1px;height:32px;background:rgba(52,30,78,.45)"></div>`);
+  let d = ''; for (let i = 0; i <= 200; i++) { const t = i / 200 * Math.PI * 2; d += (i ? 'L' : 'M') + (186 + 9 * Math.cos(3 * t)).toFixed(1) + ' ' + (42 + 9 * Math.sin(2 * t)).toFixed(1); }
+  svg(`<path d="${d}" fill="none" stroke="var(--dark)" stroke-width="1.2"/>`);
+  add(`<div class="t" style="left:199px;top:33px;font-family:SM;font-size:11px;color:var(--dark);letter-spacing:1.6px;line-height:1.05">SPACEKID<br><span style="letter-spacing:5px;font-size:6px">LABS</span></div>`);
+  add(`<div class="pill" style="left:270px;top:21px;width:236px;height:42px;border-width:2.5px;justify-content:space-between;padding:0 14px;font-size:16px"><span style="color:var(--red);font-size:22px">‹</span>Tracked Metal<span style="color:var(--red);font-size:22px">›</span></div>`);
+  add(`<div class="pill" style="left:516px;top:21px;width:66px;height:42px;border-width:2.5px;font-size:15px">Save</div>`);
+  add(`<div class="pill" style="left:592px;top:21px;width:90px;height:42px;border-width:2.5px;font-size:15px">Random</div>`);
+  add(`<div class="seg" style="left:692px;top:21px;width:182px;height:42px;border-width:2.5px;font-size:15px"><div class="on">Poly</div><div>Mono</div><div>Legato</div></div>`);
+  add(`<div class="pill" style="left:884px;top:21px;width:98px;height:42px;border-width:2.5px;background:var(--blue);color:var(--paper);font-size:15px">MTS-ESP</div>`);
+  // spectrum strip
+  add(`<div class="abs" style="left:18px;top:74px;width:964px;height:52px;background:var(--pink);border-radius:16px"></div>`);
+  let s = `<line x1="40" y1="120" x2="960" y2="120" stroke="var(--blue)" stroke-width="1.5"/><rect x="35" y="92" width="5" height="28" fill="var(--red)"/><rect x="960" y="92" width="5" height="28" fill="var(--red)"/>`;
+  [80,110,180,230,262,300,340,388,420,470,520,560,600,640,700,740,790,830,880,920].forEach((x, i) => { const hh = [24,6,8,12,6,20,7,9,6,18,6,8,6,14,6,9,6,16,6,10][i]; s += `<rect x="${x}" y="${120-hh}" width="6" height="${hh}" rx="3" fill="${i%3===1?'var(--blue)':'var(--red)'}"/>`; });
+  svg(s);
+  T(44, 87, '0 Hz', 13); T(500, 87, 'rate = 14.00 × 131 Hz, moved to 845 Hz', 13, 'var(--blue)', 'center'); T(965, 87, '423 Hz = RATE / 2', 13, 'var(--blue)', 'right');
+  // tabs
+  const tabs = [['SYNTH', 84], ['FX 2', 66], [has('play') ? 'MOD 6' : 'MOD 3', 78]];
+  let x = 18;
+  tabs.forEach(([n, w], i) => {
+    const on = (tab === 'synth' && i === 0) || (tab === 'fx' && i === 1) || (tab === 'mod' && i === 2);
+    add(`<div class="pill" style="left:${x}px;top:131px;width:${w}px;height:24px;font-size:12.5px;background:${on ? 'var(--blue)' : 'var(--paper)'};color:${on ? 'var(--paper)' : 'var(--blue)'}">${n}</div>`);
+    x += w + 6;
+  });
+}
+
+// ---- knobs ----
+function knob(x, y, a, r = 19, label = '', val = '', ring = null) {
+  const ang = (135 + 270 * a) * Math.PI / 180;
+  let s = '';
+  if (ring) { // modulation: a dashed arc from the value by the amount, and the source number
+    const [amt, n] = ring; const R = r + 7;
+    const a0 = 135 + 270 * a, a1 = 135 + 270 * Math.max(0, Math.min(1, a + amt));
+    const p = A => [x + R * Math.cos(A * Math.PI / 180), y + R * Math.sin(A * Math.PI / 180)];
+    const [x0, y0] = p(a0), [x1, y1] = p(a1);
+    s += `<path d="M${x0} ${y0} A${R} ${R} 0 ${Math.abs(a1 - a0) > 180 ? 1 : 0} ${a1 > a0 ? 1 : 0} ${x1} ${y1}" fill="none" stroke="var(--blue)" stroke-width="3" stroke-dasharray="4 3" stroke-linecap="round"/>`;
+    s += `<circle cx="${x + r + 4}" cy="${y - r - 2}" r="8" fill="var(--blue)"/><text x="${x + r + 4}" y="${y - r + 2}" font-size="10" fill="var(--paper)" text-anchor="middle" font-family="SG" font-weight="700">${n}</text>`;
+  }
+  s += `<circle cx="${x + 2}" cy="${y + 1.5}" r="${r}" fill="var(--red)"/><circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="var(--blue)" stroke-width="2.5"/>`;
+  s += `<line x1="${x}" y1="${y}" x2="${x + Math.cos(ang) * (r - 1)}" y2="${y + Math.sin(ang) * (r - 1)}" stroke="var(--blue)" stroke-width="3.5" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="2.2" fill="var(--blue)"/>`;
+  svg(s, 0, 0, 1000, 400, 2);
+  if (label) { T(x, y + 33, label, 12.5, 'var(--blue)', 'center'); T(x, y + 51, val, 13.5, 'var(--blue)', 'center'); }
+}
+
+function synthPage(rings, outline) {
+  const group = (x, w, title) => { add(`<div class="panel" style="left:${x}px;top:160px;width:${w}px;height:228px"></div>`); T(x + 14, 178, title, 15, 'var(--red)'); };
+  group(18, 430, 'RATE'); group(462, 200, 'TONE'); group(674, 308, 'PLAY');
+  add(`<div class="seg" style="left:76px;top:163px;width:150px;height:30px;font-size:15px"><div>Fixed</div><div class="on">Tracked</div></div>`);
+  T(234, 178, 'ratio × note', 12);
+  add(`<div class="seg" style="left:334px;top:163px;width:100px;height:30px;font-size:15px"><div class="on">Free</div><div>Sync</div></div>`);
+  const rx = i => 18 + 53.75 * (2 * i + 1), tx = i => 462 + 50 * (2 * i + 1), px = i => 674 + 308 / 6 * (2 * i + 1);
+  const ks = [
+    ['RATIO', rx(0), 228, .55, '14.00×'], ['ENV', rx(1), 228, .3, '-1.50 oct'], ['ENV DECAY', rx(2), 228, .6, '2.00 s'], ['LFO RATE', rx(3), 228, .4, '1.00 Hz'],
+    ['LFO DEPTH', rx(0), 318, .1, '0.00 oct'], ['VELOCITY', rx(1), 318, .5, '0 oct'], ['WHEEL', rx(2), 318, .62, '+1.00 oct'],
+    ['TILT', tx(0), 228, .25, '0.70'], ['SPREAD', tx(1), 228, .4, '40%'], ['CUTOFF', tx(0), 318, .45, '2.40 kHz'], ['RESO', tx(1), 318, .1, '10%'],
+    ['ATTACK', px(0), 228, .1, '10 ms'], ['DECAY', px(1), 228, .45, '1.20 s'], ['SUSTAIN', px(2), 228, .6, '60%'],
+    ['RELEASE', px(0), 318, .4, '500 ms'], ['GLIDE', px(1), 318, 0, '0 ms'], ['OUTPUT', px(2), 318, .7, '-8.5 dB'],
+  ];
+  ks.forEach(([n, x, y, a, v]) => {
+    if (outline) svg(`<rect x="${x - 40}" y="${y - 27}" width="80" height="88" rx="14" fill="${n === 'CUTOFF' ? 'rgba(255,74,61,.16)' : 'none'}" stroke="var(--red)" stroke-width="2" stroke-dasharray="5 4"/>`, 0, 0, 1000, 400, 1);
+    knob(x, y, a, 19, n, v, rings[n] || null);
+  });
+}
+
+// ===== ALIAS osc waveforms =====
+// Every wave is a harmonic recipe: amplitude (signed) of harmonic k = 1..40, as the engine plays them.
+const K = 40;
+const WAVES = {
+  SAW:      { amp: k => 1 / k, about: 'all harmonics (today)' },
+  SQUARE:   { amp: k => k % 2 ? 1 / k : 0, about: 'odd only: hollow' },
+  TRIANGLE: { amp: k => k % 2 ? ((k - 1) / 2 % 2 ? -1 : 1) / (k * k) : 0, about: 'odd, falling fast: soft' },
+  PULSE:    { amp: k => Math.sin(Math.PI * k * 0.2) / k, cos: true, about: '20% pulse: nasal' },
+  ORGAN:    { amp: k => ({ 1: 1, 2: .8, 3: .6, 4: .5, 6: .4, 8: .35, 10: .25, 12: .2, 16: .15 })[k] || 0, about: 'drawbar harmonics only' },
+  OCTAVES:  { amp: k => (k & (k - 1)) === 0 ? 1 / Math.sqrt(k) : 0, about: '1, 2, 4, 8…: wide folds' },
+  HOLLOW:   { amp: k => k % 3 ? 1 / k : 0, about: 'no 3rd, 6th, 9th…' },
+  FORMANT:  { amp: k => Math.exp(-(((k - 7) / 2.6) ** 2)) + .25 / k, about: 'a peak at the 7th: vocal' },
+  DRAWN:    { amp: k => [1, .2, .7, .1, .55, .6, .05, .4, .3, .15, .5, .1, .35, .2, .1, .3, .05, .2, .25, .1][k - 1] || (k < 30 ? .08 : 0), about: 'drag the bars: your own' },
+};
+const ORDER = ['SAW', 'SQUARE', 'TRIANGLE', 'PULSE', 'ORGAN', 'OCTAVES', 'HOLLOW', 'FORMANT'];
+function waveY(name, t, mix = null) {
+  let y = 0;
+  for (let k = 1; k <= K; k++) {
+    let a = WAVES[name].amp(k);
+    if (mix) a = a * (1 - mix[1]) + WAVES[mix[0]].amp(k) * mix[1];
+    y += a * (WAVES[name].cos ? Math.cos(2 * Math.PI * k * t) : Math.sin(2 * Math.PI * k * t));
+  }
+  return y;
+}
+// a wave picture: two cycles, scaled to fit
+function wavePath(name, x, y, w, hh, mix = null, cycles = 2) {
+  const pts = []; let mx = 1e-6;
+  for (let i = 0; i <= 160; i++) { const v = waveY(name, i / 160 * cycles, mix); pts.push(v); mx = Math.max(mx, Math.abs(v)); }
+  return 'M' + pts.map((v, i) => `${(x + i / 160 * w).toFixed(1)} ${(y + hh / 2 - v / mx * hh / 2).toFixed(1)}`).join(' L');
+}
+function bars(name, x, y, w, hh, n = K, color = 'var(--blue)') {
+  let s = '', mx = 0;
+  for (let k = 1; k <= n; k++) mx = Math.max(mx, Math.abs(WAVES[name].amp(k)));
+  const bw = w / n;
+  for (let k = 1; k <= n; k++) {
+    const a = Math.abs(WAVES[name].amp(k)) / mx, bh = Math.max(a ** .55 * hh, a > 0 ? 2 : 0);
+    if (bh > 0) s += `<rect x="${x + (k - 1) * bw + bw * .18}" y="${y + hh - bh}" width="${bw * .64}" height="${bh}" rx="${Math.min(2, bw * .3)}" fill="${color}"/>`;
+  }
+  return s;
+}
+const icon = (name, x, y, on) => {
+  add(`<div class="abs" style="left:${x}px;top:${y}px;width:30px;height:24px;border-radius:7px;border:2px solid var(--blue);background:${on ? 'var(--blue)' : 'var(--paper)'}"></div>`);
+  svg(`<path d="${wavePath(name, x + 5, y + 6, 20, 12, null, 1)}" fill="none" stroke="${on ? 'var(--paper)' : 'var(--blue)'}" stroke-width="1.8" stroke-linejoin="round"/>`, 0, 0, 1000, 400, 3);
+};
+
+// The SYNTH page with TONE made wider (three columns) for the wave controls.
+function synthWide(toneKnobs) {
+  const group = (x, w, title) => { add(`<div class="panel" style="left:${x}px;top:160px;width:${w}px;height:228px"></div>`); T(x + 14, 178, title, 15, 'var(--red)'); };
+  group(18, 400, 'RATE'); group(430, 250, 'TONE'); group(692, 290, 'PLAY');
+  add(`<div class="seg" style="left:72px;top:163px;width:140px;height:30px;font-size:15px"><div>Fixed</div><div class="on">Tracked</div></div>`);
+  T(218, 178, 'ratio × note', 12);
+  add(`<div class="seg" style="left:312px;top:163px;width:100px;height:30px;font-size:15px"><div class="on">Free</div><div>Sync</div></div>`);
+  const rx = i => 18 + 50 * (2 * i + 1), px = i => 692 + 290 / 6 * (2 * i + 1);
+  [['RATIO', rx(0), 228, .55, '14.00×'], ['ENV', rx(1), 228, .3, '-1.50 oct'], ['ENV DECAY', rx(2), 228, .6, '2.00 s'], ['LFO RATE', rx(3), 228, .4, '1.00 Hz'],
+   ['LFO DEPTH', rx(0), 318, .1, '0.00 oct'], ['VELOCITY', rx(1), 318, .5, '0 oct'], ['WHEEL', rx(2), 318, .62, '+1.00 oct'],
+   ['ATTACK', px(0), 228, .1, '10 ms'], ['DECAY', px(1), 228, .45, '1.20 s'], ['SUSTAIN', px(2), 228, .6, '60%'],
+   ['RELEASE', px(0), 318, .4, '500 ms'], ['GLIDE', px(1), 318, 0, '0 ms'], ['OUTPUT', px(2), 318, .7, '-8.5 dB']].forEach(([n, x, y, a, v]) => knob(x, y, a, 19, n, v));
+  toneKnobs();
+}
+const tx3 = i => 430 + 250 / 6 * (2 * i + 1);
+
+const v = h[0];
+if (v === 'W1') { // shape icons in the TONE header, like the LFO card's shapes
+  header('synth'); synthPage({}, false);
+  ['SAW', 'SQUARE', 'TRIANGLE', 'PULSE'].forEach((n, i) => icon(n, 522 + i * 34, 166, i === 1));
+}
+if (v === 'W2') { // a WAVE knob that morphs through the waves (the MOD tab can move it)
+  header('synth');
+  synthWide(() => {
+    add(`<div class="abs" style="left:500px;top:166px;width:166px;height:24px;border-radius:8px;background:var(--pink)"></div>`);
+    svg(`<path d="${wavePath('SAW', 506, 170, 84, 16, ['SQUARE', .45])}" fill="none" stroke="var(--blue)" stroke-width="1.8" stroke-linejoin="round"/>`, 0, 0, 1000, 400, 3);
+    T(660, 178, 'SAW → SQR', 10.5, 'var(--blue)', 'right');
+    knob(tx3(0), 228, .2, 19, 'WAVE', 'SAW·SQR 45%', [.25, 1]);
+    knob(tx3(1), 228, .25, 19, 'TILT', '0.70'); knob(tx3(2), 228, .4, 19, 'SPREAD', '40%');
+    knob(tx3(0), 318, .45, 19, 'CUTOFF', '2.40 kHz'); knob(tx3(1), 318, .1, 19, 'RESO', '10%');
+    T(tx3(2), 300, 'SAW', 10, 'var(--blue)', 'center', 'opacity:.55'); T(tx3(2), 314, 'SQUARE', 10, 'var(--blue)', 'center', 'opacity:.55');
+    T(tx3(2), 328, 'TRIANGLE', 10, 'var(--blue)', 'center', 'opacity:.55'); T(tx3(2), 342, 'PULSE', 10, 'var(--blue)', 'center', 'opacity:.55');
+    T(tx3(2), 360, 'WAVE goes', 9.5, 'var(--blue)', 'center', 'opacity:.4'); T(tx3(2), 372, 'through these', 9.5, 'var(--blue)', 'center', 'opacity:.4');
+  });
+}
+if (v === 'W3') { // a harmonics screen: step through waves, or drag the bars to draw your own
+  header('synth');
+  const name = has('draw') ? 'DRAWN' : 'SQUARE';
+  synthWide(() => {
+    add(`<div class="abs" style="left:444px;top:192px;width:222px;height:74px;border-radius:12px;background:var(--pink)"></div>`);
+    svg(bars(name, 452, 216, 206, 44, 40, 'var(--blue)') + (has('draw') ? `<circle cx="${452 + 206 / 40 * 5.5}" cy="${216 + 44 - Math.pow(.6, .55) * 44}" r="4" fill="var(--red)"/>` : ''), 0, 0, 1000, 400, 3);
+    add(`<div class="pill" style="left:500px;top:164px;width:120px;height:24px;font-size:12px;justify-content:space-between;padding:0 8px;background:var(--paper)"><span style="color:var(--red)">‹</span>${name}<span style="color:var(--red)">›</span></div>`);
+    T(658, 204, has('draw') ? 'drag the bars' : '40 harmonics', 10, 'var(--blue)', 'right', 'opacity:.55');
+    const t4 = i => 430 + 250 / 8 * (2 * i + 1);
+    [['TILT', .25, '0.70'], ['SPREAD', .4, '40%'], ['CUTOFF', .45, '2.40 kHz'], ['RESO', .1, '10%']].forEach(([n, a, val], i) => knob(t4(i), 306, a, 17, n, val));
+  });
+}
+if (v === 'W4') { // a wave menu pill in the TONE header (like an FX slot's mode menu)
+  header('synth'); synthPage({}, false);
+  add(`<div class="pill" style="left:524px;top:165px;width:124px;height:26px;font-size:12.5px;gap:6px;background:var(--paper)">SQUARE <span style="font-size:9px">▼</span></div>`);
+  const mx = 524, my = 196;
+  add(`<div class="menu" style="left:${mx}px;top:${my}px;width:236px;height:${ORDER.length * 24 + 12}px"></div>`);
+  ORDER.forEach((n, i) => {
+    const y = my + 8 + i * 24;
+    if (n === 'SQUARE') add(`<div class="abs" style="left:${mx + 5}px;top:${y - 1}px;width:226px;height:22px;border-radius:7px;background:var(--blue);z-index:6"></div>`);
+    const ink = n === 'SQUARE' ? 'var(--paper)' : 'var(--blue)';
+    svg(`<path d="${wavePath(n, mx + 12, y + 4, 26, 12, null, 1)}" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>`, 0, 0, 1000, 400, 7);
+    T(mx + 48, y + 10, n, 12, ink, 'left', 'z-index:7');
+    T(mx + 226, y + 10, WAVES[n].about.split(':')[0], 9.5, ink, 'right', 'z-index:7;opacity:.6');
+  });
+}
+// ---- which waves: a sheet of each set ----
+if (v === 'waves') {
+  const set = h[1] === 'a' ? ORDER.slice(0, 4) : h[1] === 'b' ? ORDER : [...ORDER.slice(0, 7), 'DRAWN'];
+  T(24, 22, { a: 'a · the classic four', b: 'b · classic four + four harmonic recipes', c: 'c · seven + DRAWN (draw your own 40 bars)' }[h[1]], 17, 'var(--red)');
+  T(24, 44, 'Each wave is a recipe of the 40 harmonics, so it still folds like ALIAS: fewer harmonics, fewer moving lines.', 12, 'var(--blue)', 'left', 'opacity:.6');
+  const cols = 4, rows = Math.ceil(set.length / cols), tw = 232, th = rows === 1 ? 300 : 158;
+  set.forEach((n, i) => {
+    const x = 18 + (i % cols) * (tw + 10), y = 66 + Math.floor(i / cols) * (th + 10);
+    add(`<div class="panel" style="left:${x}px;top:${y}px;width:${tw}px;height:${th}px"></div>`);
+    T(x + 14, y + 20, n, 15, 'var(--red)');
+    T(x + tw - 14, y + 20, WAVES[n].about, 10, 'var(--blue)', 'right', 'opacity:.6');
+    const ph = rows === 1 ? 110 : 52, bh = rows === 1 ? 110 : 52;
+    add(`<div class="abs" style="left:${x + 10}px;top:${y + 34}px;width:${tw - 20}px;height:${ph + 12}px;border-radius:10px;background:var(--paper)"></div>`);
+    svg(`<path d="${wavePath(n, x + 18, y + 40, tw - 36, ph)}" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round"/>`, 0, 0, 1000, 400, 3);
+    svg(bars(n, x + 14, y + 52 + ph, tw - 28, bh - 8, 40, 'var(--red)'), 0, 0, 1000, 400, 3);
+  });
+}
+</script></body></html>

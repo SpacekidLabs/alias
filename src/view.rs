@@ -12,6 +12,8 @@ pub struct View {
     level: AtomicU32,
     voices: AtomicUsize,
     mts: AtomicBool,
+    /// The MOD sources now (for the cards' playheads).
+    sources: [AtomicU32; crate::modulation::SOURCES],
 }
 
 impl View {
@@ -22,6 +24,18 @@ impl View {
         self.level.store(shown.level.to_bits(), Ordering::Relaxed);
         self.voices.store(voices, Ordering::Relaxed);
         self.mts.store(mts, Ordering::Relaxed);
+    }
+
+    /// Audio thread.
+    pub fn publish_mod(&self, now: &[f32; crate::modulation::SOURCES]) {
+        for (a, v) in self.sources.iter().zip(now) {
+            a.store(v.to_bits(), Ordering::Relaxed);
+        }
+    }
+
+    /// Editor.
+    pub fn sources(&self) -> [f32; crate::modulation::SOURCES] {
+        std::array::from_fn(|i| f32::from_bits(self.sources[i].load(Ordering::Relaxed)))
     }
 
     /// Editor.

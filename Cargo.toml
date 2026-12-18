@@ -9,7 +9,7 @@ description = "ALIAS: a synth made by aliasing on purpose. Harmonics fold back a
 crate-type = ["cdylib", "rlib"]
 
 [workspace]
-members = ["xtask"]
+members = ["xtask", "engines/*"]
 resolver = "2"
 
 [[bin]]
@@ -23,8 +23,15 @@ demo = ["nih_plug/standalone"]
 
 [dependencies]
 nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683", features = ["assert_process_allocs"] }
+serde = "1"
 serde_json = "1"
 nih_plug_egui = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683" }
+# The FX tab's ten effects: MULTI's engine copies (engines/FROM.txt), not path deps on other repos.
+eng-diode = { path = "engines/diode" }
+eng-chorus = { path = "engines/chorus" }
+eng-reverb = { path = "engines/reverb" }
+eng-delay = { path = "engines/delay" }
+eng-phaser = { path = "engines/phaser" }
 
 # The AU (Audio Unit): adds an AUv2 entry point that wraps this library's own CLAP entry.
 # Only the auv2 part: nih-plug already makes the VST3.
@@ -36,7 +43,9 @@ clap-wrapper = { version = "=0.3.1", default-features = false, features = ["auv2
 cc = "1"
 
 [profile.release]
-lto = false
+# As MULTI: the effect engines are their own crates, so fat LTO lets them inline.
+lto = "fat"
+codegen-units = 1
 strip = "symbols"
 
 [profile.dev]

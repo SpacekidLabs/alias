@@ -26,6 +26,29 @@ pub const MIN_RATE: f32 = 40.0;
 /// Held keys remembered in Mono and Legato.
 const HELD: usize = 16;
 
+/// Harmonics worked on at once (8 = two NEON/SSE registers, one AVX register).
+const LANES: usize = 8;
+const CHUNKS: usize = HARMONICS.div_ceil(LANES);
+
+/// One voice's sounding harmonics for one block, packed into SIMD lanes.
+#[derive(Default)]
+struct Lanes {
+    k: [[usize; LANES]; CHUNKS],
+    ph: [[f32; LANES]; CHUNKS],
+    inc: [[f32; LANES]; CHUNKS],
+    step: [[f32; LANES]; CHUNKS],
+    al: [[f32; LANES]; CHUNKS],
+    ar: [[f32; LANES]; CHUNKS],
+}
+
+/// A phase moved `n` samples with the same glide the sounding harmonics take (in one step:
+/// n·inc + step·n(n+1)/2), so a silent harmonic costs no sine and no loop.
+#[inline]
+fn advance(ph: f32, inc: f32, step: f32, n: usize) -> f32 {
+    let nf = n as f32;
+    (ph + nf * inc + step * nf * (nf + 1.0) * 0.5).rem_euclid(1.0)
+}
+
 /// Where harmonic frequency `hz` lands at virtual sample rate `rate`: folded into 0…rate/2.
 pub fn fold(hz: f32, rate: f32) -> f32 {
     let x = hz.rem_euclid(rate);
@@ -34,6 +57,44 @@ pub fn fold(hz: f32, rate: f32) -> f32 {
     } else {
         x
     }
+}
+
+/// The osc's waves (NAPKIN "ALIAS · Osc waves" round 1, set c). Each is a recipe of the 40
+/// harmonics, so it still folds like ALIAS: fewer harmonics, fewer moving lines.
+pub const WAVES: [&str; 8] = ["SAW", "SQUARE", "TRIANGLE", "PULSE", "ORGAN", "OCTAVES", "HOLLOW", "DRAWN"];
+pub const DRAWN: usize = 7;
+/// The DRAWN wave until you draw your own (relative levels, 0…1).
+pub const DEFAULT_DRAWN: [f32; HARMONICS] = {
+    let first = [1.0, 0.2, 0.7, 0.1, 0.55, 0.6, 0.05, 0.4, 0.3, 0.15, 0.5, 0.1, 0.35, 0.2, 0.1, 0.3, 0.05, 0.2, 0.25, 0.1];
+    let mut d = [0.0; HARMONICS];
+    let mut k = 0;
+    while k < HARMONICS {
+        d[k] = if k < 20 { first[k] } else if k < 30 { 0.08 } else { 0.0 };
+        k += 1;
+    }
+    d
+};
+
+/// Harmonic `k`'s (1…40) level in `wave`, before TILT (SAW = 1/k, as ALIAS always was).
+pub fn recipe(wave: usize, k: usize, drawn: &[f32; HARMONICS]) -> f32 {
+    let kf = k as f32;
+    match wave {
+        1 => if k % 2 == 1 { 1.0 / kf } else { 0.0 },
+        2 => if k % 2 == 1 { 1.0 / (kf * kf) } else { 0.0 },
+        3 => (PI * kf * 0.2).sin().abs() / kf,
+        4 => match k { 1 => 1.0, 2 => 0.8, 3 => 0.6, 4 => 0.5, 6 => 0.4, 8 => 0.35, 10 => 0.25, 12 => 0.2, 16 => 0.15, _ => 0.0 },
+        5 => if k.is_power_of_two() { 1.0 / kf.sqrt() } else { 0.0 },
+        6 => if k % 3 != 0 { 1.0 / kf } else { 0.0 },
+        DRAWN => drawn[k - 1].clamp(0.0, 1.0),
+        _ => 1.0 / kf,
+    }
+}
+
+/// Every harmonic's level for a wave and TILT: the recipe times k^(1 − tilt), so TILT tilts any
+/// wave the way it always tilted the saw (1/k^tilt).
+pub fn wave_levels(wave: usize, tilt: f32, drawn: &[f32; HARMONICS]) -> [f32; HARMONICS] {
+    let tilt = tilt.clamp(0.1, 3.0);
+    std::array::from_fn(|i| recipe(wave, i + 1, drawn) * ((i + 1) as f32).powf(1.0 - tilt))
 }
 
 /// A sine of `p` cycles (0…1), within about 0.1 %.
@@ -72,6 +133,9 @@ pub struct Settings {
     pub tilt: f32,
     /// 0…1: harmonics panned apart.
     pub spread: f32,
+    /// Index into WAVES, and the levels of the DRAWN wave.
+    pub wave: usize,
+    pub drawn: [f32; HARMONICS],
     pub cutoff: f32,
     /// 0…1
     pub reso: f32,
@@ -99,6 +163,8 @@ impl Default for Settings {
             wheel_amt: 1.0,
             tilt: 0.7,
             spread: 0.4,
+            wave: 0,
+            drawn: DEFAULT_DRAWN,
             cutoff: 12_000.0,
             reso: 0.1,
             attack: 0.005,
@@ -225,6 +291,8 @@ pub struct Engine {
     dc: [(f32, f32); 2],
     /// Scratch for one block of one voice.
     buf: [[f32; BLOCK]; 2],
+    /// Per-lane sums for one block of one voice, before they are added up.
+    acc: [[[f32; LANES]; BLOCK]; 2],
     pub shown: Shown,
 }
 
@@ -249,6 +317,7 @@ impl Engine {
             cutoff: 12_000.0,
             dc: [(0.0, 0.0); 2],
             buf: [[0.0; BLOCK]; 2],
+            acc: [[[0.0; LANES]; BLOCK]; 2],
             shown: Shown::default(),
         };
         e.shape();
@@ -270,7 +339,7 @@ impl Engine {
     }
 
     pub fn set(&mut self, s: Settings) {
-        let reshape = s.tilt != self.s.tilt || s.spread != self.s.spread;
+        let reshape = s.tilt != self.s.tilt || s.spread != self.s.spread || s.wave != self.s.wave || (s.wave == DRAWN && s.drawn != self.s.drawn);
         if s.mode != self.mode {
             // A change of play mode lets every note go and forgets the held keys.
             for v in self.voices.iter_mut().filter(|v| v.active()) {
@@ -288,15 +357,10 @@ impl Engine {
 
     /// Harmonic levels, their loudness normalised, and where each sits in the stereo field.
     fn shape(&mut self) {
-        let tilt = self.s.tilt.clamp(0.1, 3.0);
-        let mut power = 0.0;
-        for k in 0..HARMONICS {
-            let a = 1.0 / ((k + 1) as f32).powf(tilt);
-            self.level[k] = a;
-            power += a * a;
-        }
-        // About as loud as a plain saw whatever the tilt.
-        self.norm = 1.0 / power.sqrt();
+        self.level = wave_levels(self.s.wave, self.s.tilt, &self.s.drawn);
+        let power: f32 = self.level.iter().map(|a| a * a).sum();
+        // About as loud as a plain saw whatever the wave and tilt (silent if nothing is drawn).
+        self.norm = if power > 1.0e-9 { 1.0 / power.sqrt() } else { 0.0 };
         let spread = self.s.spread.clamp(0.0, 1.0);
         for k in 0..HARMONICS {
             // The fundamental stays in the middle; the rest fan out by the golden angle.
@@ -468,32 +532,64 @@ impl Engine {
             let rate = (base * octaves.exp2()).clamp(MIN_RATE, sr);
             v.rate = rate;
 
-            let [b0, b1] = &mut self.buf;
-            let (bl, br) = (&mut b0[..n], &mut b1[..n]);
-            bl.fill(0.0);
-            br.fill(0.0);
+            // The harmonics that sound are worked on 8 at a time (one SIMD lane each); the
+            // silent ones (level 0 in this wave) only move their phase, so a wave change finds
+            // them where they would have been.
+            let mut lanes = Lanes::default();
+            let mut m = 0;
             for k in 0..HARMONICS {
                 let to = fold((k + 1) as f32 * v.pitch, rate);
                 let from = if v.fresh { to } else { v.folded[k] };
                 v.folded[k] = to;
                 // The frequency glides in a line across the block; the phase follows it.
-                let mut inc = from * inv_sr;
+                let inc = from * inv_sr;
                 let step = (to - from) * inv_sr / n as f32;
-                let mut ph = v.phases[k];
-                let (gl, gr) = self.pans[k];
                 let a = self.level[k];
-                let (al, ar) = (a * gl, a * gr);
-                for i in 0..n {
-                    inc += step;
-                    ph += inc;
-                    if ph >= 1.0 {
-                        ph -= 1.0;
-                    }
-                    let x = sin01(ph);
-                    bl[i] += x * al;
-                    br[i] += x * ar;
+                if a == 0.0 {
+                    v.phases[k] = advance(v.phases[k], inc, step, n);
+                    continue;
                 }
-                v.phases[k] = ph;
+                let (gl, gr) = self.pans[k];
+                let (c, j) = (m / LANES, m % LANES);
+                lanes.k[c][j] = k;
+                lanes.ph[c][j] = v.phases[k];
+                lanes.inc[c][j] = inc;
+                lanes.step[c][j] = step;
+                lanes.al[c][j] = a * gl;
+                lanes.ar[c][j] = a * gr;
+                m += 1;
+            }
+            let chunks = m.div_ceil(LANES);
+            let [acc_l, acc_r] = &mut self.acc;
+            for i in 0..n {
+                acc_l[i] = [0.0; LANES];
+                acc_r[i] = [0.0; LANES];
+            }
+            for c in 0..chunks {
+                let (mut ph, mut inc, step, al, ar) = (lanes.ph[c], lanes.inc[c], lanes.step[c], lanes.al[c], lanes.ar[c]);
+                for i in 0..n {
+                    let (l, r) = (&mut acc_l[i], &mut acc_r[i]);
+                    for j in 0..LANES {
+                        inc[j] += step[j];
+                        ph[j] += inc[j];
+                        if ph[j] >= 1.0 {
+                            ph[j] -= 1.0;
+                        }
+                        let x = sin01(ph[j]);
+                        l[j] += x * al[j];
+                        r[j] += x * ar[j];
+                    }
+                }
+                let end = (m - c * LANES).min(LANES);
+                for j in 0..end {
+                    v.phases[lanes.k[c][j]] = ph[j];
+                }
+            }
+            let [b0, b1] = &mut self.buf;
+            let (bl, br) = (&mut b0[..n], &mut b1[..n]);
+            for i in 0..n {
+                bl[i] = acc_l[i].iter().sum();
+                br[i] = acc_r[i].iter().sum();
             }
             v.fresh = false;
 
@@ -576,6 +672,28 @@ mod tests {
         for i in 0..2000 {
             let x = fold(i as f32 * 7.3, 1490.0);
             assert!((0.0..=745.0).contains(&x));
+        }
+    }
+
+    #[test]
+    fn saw_is_what_alias_always_played() {
+        for tilt in [0.3, 0.7, 1.0, 2.0] {
+            let l = wave_levels(0, tilt, &DEFAULT_DRAWN);
+            for (k, a) in l.iter().enumerate() {
+                assert!((a - 1.0 / ((k + 1) as f32).powf(tilt)).abs() < 1e-5);
+            }
+        }
+    }
+
+    #[test]
+    fn every_wave_sounds() {
+        for w in 0..WAVES.len() {
+            let mut e = Engine::new(48_000.0, None);
+            e.set(Settings { wave: w, mts: false, ..Settings::default() });
+            e.note_on(48, 0, 1.0);
+            let (l, _) = run(&mut e, 0.2);
+            let peak = l.iter().fold(0f32, |m, x| m.max(x.abs()));
+            assert!(peak > 0.05 && peak < 2.0, "{} peak {peak}", WAVES[w]);
         }
     }
 

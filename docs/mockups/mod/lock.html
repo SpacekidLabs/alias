@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: SG; src: url(sg.ttf); font-weight: 700; }
+:root { --paper:#f3ecdc; --blue:#1f3aa8; --red:#ff4a3d; --grey:#e4e0d8; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1000px; height: 150px; background: var(--paper); font-family: SG; font-weight: 700; color: var(--blue); overflow: hidden; }
+.row { position: relative; height: 66px; margin: 0 18px; border-bottom: 1px dashed rgba(31,58,168,.18); display: flex; align-items: center; gap: 6px; }
+.row:last-child { border: 0; }
+.tag { position: absolute; left: 300px; font-size: 11px; opacity: .5; }
+.pill { height: 24px; border: 2px solid var(--blue); border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-size: 12.5px; padding: 0 12px; background: var(--paper); gap: 7px; white-space: nowrap; }
+.on { background: var(--blue); color: var(--paper); }
+.right { position: absolute; right: 0; display: flex; align-items: center; gap: 8px; }
+.card { position: absolute; left: 380px; right: 0; top: 8px; height: 50px; border-radius: 14px; background: var(--grey); opacity: .55; }
+svg { display: block; }
+</style></head>
+<body><div id="root"></div>
+<script>
+const v = location.hash.slice(1);
+// A proper padlock: a 12×9 body with rounded corners and a 7-wide shackle.
+// Locked: both legs in the body. Unlocked: the shackle rises and swings, its left leg out of the body.
+const pad = (locked, c, s = 1) => {
+  const shackle = locked
+    ? `<path d="M5 9 V6.2 a3.5 3.5 0 0 1 7 0 V9" fill="none" stroke="${c}" stroke-width="1.9"/>`
+    : `<path d="M12 9 V4.2 a3.5 3.5 0 0 0 -7 0 V5.6" fill="none" stroke="${c}" stroke-width="1.9"/>`;
+  return `<svg width="${17 * s}" height="${19 * s}" viewBox="0 0 17 19">${shackle}<rect x="2.5" y="8.5" width="12" height="9" rx="2.2" fill="${c}"/>${locked ? '' : ''}</svg>`;
+};
+const pin = (on, c) => `<svg width="16" height="18" viewBox="0 0 16 18"><path d="M5 1.5 h6 l-1 5 l3 3 v1.5 h-10 v-1.5 l3-3 z" fill="${on ? c : 'none'}" stroke="${c}" stroke-width="1.7" stroke-linejoin="round"/><line x1="8" y1="11" x2="8" y2="17" stroke="${c}" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+const tabs = `<span class="pill">SYNTH</span><span class="pill">FX</span><span class="pill on">MOD 3</span>`;
+
+function row(state) {
+  const locked = state === 'on';
+  const ink = locked ? 'var(--paper)' : 'var(--blue)';
+  let right = '';
+  if (v === 'L1') right = `<span class="pill ${locked ? 'on' : ''}" style="padding-left:9px">${pad(locked, ink)}${locked ? 'MOD LOCKED' : 'LOCK MOD'}</span>`;
+  if (v === 'L2') right = `<span class="pill ${locked ? 'on' : ''}">${locked ? 'MOD LOCKED' : 'LOCK MOD'}</span>`;
+  if (v === 'L3') right = `<span style="font-size:12.5px;display:flex;align-items:center;gap:8px"><span style="width:18px;height:18px;border:2px solid var(--blue);border-radius:5px;display:inline-flex;align-items:center;justify-content:center;background:${locked ? 'var(--blue)' : 'var(--paper)'}">${locked ? '<svg width="12" height="10"><path d="M1.5 5 l3 3 l6-6.5" fill="none" stroke="#f3ecdc" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}</span>keep MOD when presets change</span>`;
+  if (v === 'L4') right = `<span class="pill ${locked ? 'on' : ''}" style="padding-left:9px">${pin(locked, ink)}${locked ? 'MOD PINNED' : 'PIN MOD'}</span>`;
+  if (v === 'L5') right = `<span style="font-size:12.5px">LOCK MOD</span><span style="width:40px;height:22px;border-radius:11px;border:2px solid var(--blue);background:${locked ? 'var(--blue)' : 'var(--paper)'};position:relative;display:inline-block"><span style="position:absolute;top:2px;left:${locked ? 20 : 2}px;width:14px;height:14px;border-radius:50%;background:${locked ? 'var(--paper)' : 'var(--blue)'}"></span></span>`;
+  if (v === 'L6') right = `<span style="width:30px;height:30px;border-radius:50%;border:2px solid var(--blue);display:inline-flex;align-items:center;justify-content:center;background:${locked ? 'var(--blue)' : 'var(--paper)'}">${pad(locked, ink)}</span>`;
+  // L7: no separate control; the tab itself carries a padlock you click.
+  let t = tabs;
+  if (v === 'L7') t = `<span class="pill">SYNTH</span><span class="pill">FX</span><span class="pill on" style="padding-right:7px">MOD 3<span style="width:20px;height:18px;border-radius:9px;background:${locked ? 'var(--paper)' : 'transparent'};display:inline-flex;align-items:center;justify-content:center;margin-left:2px">${pad(locked, locked ? 'var(--blue)' : 'var(--paper)', .85)}</span></span>`;
+  return `<div class="row">${t}<span class="tag">${locked ? 'locked' : 'unlocked'}</span><div class="right">${right}</div></div>`;
+}
+document.getElementById('root').innerHTML = '<div style="height:9px"></div>' + row('off') + row('on');
+</script></body></html>
