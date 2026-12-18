@@ -72,6 +72,17 @@ pub fn set_if_changed<P: Param>(setter: &ParamSetter, p: &P, v: P::Plain) {
     set_normalized(setter, p, normalized);
 }
 
+static EDITS: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+
+/// Tells the host the project changed after an edit that isn't a knob (see `AliasParams::edits`).
+pub fn mark_edit(setter: &ParamSetter, p: &crate::AliasParams) {
+    use std::sync::atomic::Ordering;
+    // Counted here too: while an edit is still open the host may not have sent the last value back.
+    let next = (EDITS.load(Ordering::Relaxed).max(p.edits.value()) + 1) % 1_000_000;
+    EDITS.store(next, Ordering::Relaxed);
+    set(setter, &p.edits, next);
+}
+
 /// Call once per editor frame: closes the edits of this editor that have been open long
 /// enough, sending their value once more first.
 pub fn finish(setter: &ParamSetter) {

@@ -285,6 +285,8 @@ pub fn apply_named(setter: &ParamSetter, p: &AliasParams, v: &Preset, name: &str
     if let Ok(mut current) = p.preset.write() {
         *current = name.to_owned();
     }
+    // The rack, STEPS and the drawn wave aren't knobs: the host still has to see the change.
+    crate::gesture::mark_edit(setter, p);
 }
 
 /// The knobs as they are now.

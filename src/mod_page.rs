@@ -36,6 +36,9 @@ fn targets(p: &AliasParams, src: usize) -> Vec<(usize, usize, f32)> {
         .enumerate()
         .filter(|(_, r)| r.src.value() as usize == src + 1)
         .map(|(i, r)| (i, r.dst.value().max(0) as usize, r.amt.value()))
+        // A target past the list (a session from a build with more effects) is not drawn; the
+        // audio skips it too (modulation::amounts).
+        .filter(|&(_, t, _)| t < m::TARGETS)
         .collect()
 }
 
@@ -222,6 +225,7 @@ fn picture(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, src: usize, r: Re
                     if let Ok(mut s) = p.mod_steps.write() {
                         *s = steps;
                     }
+                    crate::gesture::mark_edit(setter, p);
                 }
             }
             let at = ((now + 1.) / 2.).clamp(0., 1.);
@@ -390,7 +394,7 @@ fn slim(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut State, r: R
     for (route, t, amt) in ts.iter().copied() {
         let short = match m::target_fx(t) {
             Some((fx, j)) => if j < KNOBS { SPECS[fx].knobs[j].name } else { "MIX" }.to_string(),
-            None => SYNTH_TARGETS[t].1.to_string(),
+            None => SYNTH_TARGETS[t.min(m::SYNTH_N - 1)].1.to_string(),
         };
         let value = format!("{amt:+.0}");
         let vw = ui.painter().layout_no_wrap(value.clone(), font(10.5), BLUE).size().x;

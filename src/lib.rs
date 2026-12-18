@@ -110,6 +110,11 @@ pub struct AliasParams {
     pub output: FloatParam,
     #[id = "mts"]
     pub mts_esp: BoolParam,
+    /// Hidden, not automatable: the editor bumps it when something that isn't a knob changes
+    /// (FX slots, the drawn wave, STEPS, the locks, a preset's name), so the host marks the
+    /// project as changed and saves it (release rule on sessions).
+    #[id = "edits"]
+    pub edits: IntParam,
     /// The FX tab: each effect's mode, four knobs, Mix and on dot (the five free effects).
     #[nested(array, group = "FX")]
     pub fx: [FxParams; N],
@@ -292,7 +297,7 @@ impl RouteParams {
     fn new(n: usize) -> Self {
         // Demo screenshots: ALIAS_DEMO_MOD=1 starts with a few routes.
         let demo: (i32, i32, f32) = if cfg!(feature = "demo") && std::env::var("ALIAS_DEMO_MOD").is_ok() {
-            [(1, 10, 40.), (1, modulation::fx_target(7, 0) as i32, -15.), (2, 1, 25.), (4, 9, 55.), (7, 10, 60.), (5, modulation::fx_target(7, 4) as i32, 30.), (6, 15, 30.), (6, modulation::fx_target(8, 0) as i32, 30.)]
+            [(1, 10, 40.), (1, modulation::fx_target(2, 0) as i32, -15.), (2, 1, 25.), (4, 9, 55.), (7, 10, 60.), (5, modulation::fx_target(2, 4) as i32, 30.), (6, 15, 30.), (6, modulation::fx_target(3, 0) as i32, 30.)]
                 .get(n)
                 .copied()
                 .unwrap_or((0, 0, 0.))
@@ -484,6 +489,9 @@ impl Default for AliasParams {
                 }
             })),
             mts_esp: BoolParam::new("MTS-ESP", true),
+            edits: IntParam::new("Edits", 0, IntRange::Linear { min: 0, max: 1_000_000 })
+                .non_automatable()
+                .hide_in_generic_ui(),
             fx: std::array::from_fn(FxParams::new),
             fx_slots: Arc::new(RwLock::new(demo_slots())),
             fx_lock: Arc::new(RwLock::new(false)),

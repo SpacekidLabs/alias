@@ -23,6 +23,7 @@ FX tab: five slots after the synth, empty until you add something.
 - Eight waves for the oscillator: SAW (as before), SQUARE, TRIANGLE, PULSE, ORGAN, OCTAVES, HOLLOW and DRAWN. TONE shows the wave's harmonics: step with ‹ ›, click the name for the list, drag across the bars to draw your own. Each wave is a recipe of the 40 harmonics, so it still folds; TILT tilts any wave. Presets and Random carry the wave.
 - A MOD tab: LFO, ENV (per note), STEPS (draw them), RANDOM (per note or timed), and what you play: VELOCITY, KEY, WHEEL, PRESSURE. "+ target" lists every knob by RATE, TONE, PLAY and each FX slot; a moved knob shows a dashed ring and the source's number. Shared by all notes, updated every 32 samples.
 - Presets carry the MOD tab too (Random keeps your routes). LOCK MOD keeps yours.
+- Changes that aren't knobs (FX slots, the drawn wave, STEPS, the locks, a saved preset's name, loading a preset) now tell the DAW the project changed, so it asks to save them.
 
 ## 0.2.1 (2026-12-15)
 

@@ -45,10 +45,11 @@ fn slots(p: &AliasParams) -> [u8; SLOTS] {
     p.fx_slots.read().map(|s| crate::clean_slots(*s)).unwrap_or_default()
 }
 
-fn write_slots(p: &AliasParams, v: [u8; SLOTS]) {
+fn write_slots(setter: &ParamSetter, p: &AliasParams, v: [u8; SLOTS]) {
     if let Ok(mut s) = p.fx_slots.write() {
         *s = crate::clean_slots(v);
     }
+    crate::gesture::mark_edit(setter, p);
 }
 
 /// A dashed rounded rectangle.
@@ -97,7 +98,7 @@ pub fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut State, 
             Some(fx) => {
                 if strip(ui, setter, p, st, r, i, fx) {
                     s[i] = 0;
-                    write_slots(p, s);
+                    write_slots(setter, p, s);
                 }
             }
             None => {
@@ -129,7 +130,7 @@ pub fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut State, 
                 }
                 if released && to != from {
                     s.swap(from, to);
-                    write_slots(p, s);
+                    write_slots(setter, p, s);
                 }
             }
             if let Some(fx) = slot_fx(s[from]).filter(|_| !released) {
@@ -317,7 +318,7 @@ fn add_menu(ui: &Ui, setter: &ParamSetter, p: &AliasParams, st: &mut State, at: 
     let (picked, outside) = list(ui, "fx-add-menu", anchor, Some("ADD EFFECT"), &names, None, &|i| used[i]);
     if let Some(fx) = picked.map(|row| order[row]) {
         s[slot] = fx as u8 + 1;
-        write_slots(p, s);
+        write_slots(setter, p, s);
         // A newly added effect opens at its defaults, not where it was last left.
         let (spec, f) = (&SPECS[fx], &p.fx[fx]);
         set(setter, &f.mode, spec.def_mode as i32);

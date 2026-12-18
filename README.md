@@ -4,7 +4,13 @@
 
 A VST3 / CLAP / AU instrument by SpaceKidLabs, written in Rust with nih-plug.
 
-![ALIAS's editor](docs/editor.png)
+![ALIAS's SYNTH tab](docs/editor.png)
+
+![ALIAS's FX tab](docs/editor-fx.png)
+
+![ALIAS's MOD tab](docs/editor-mod.png)
+
+The manual: [spacekidlabs.com/tools/alias/manual](https://spacekidlabs.com/tools/alias/manual)
 
 ## How it works
 

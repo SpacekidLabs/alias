@@ -316,6 +316,7 @@ fn wave_screen(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_,
             if let Ok(mut w) = p.drawn.write() {
                 w.0 = d;
             }
+            crate::gesture::mark_edit(setter, p);
             if wave != DRAWN {
                 set(setter, &p.wave, DRAWN as i32);
             }
@@ -638,6 +639,7 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
                 if let Ok(mut cur) = p.preset.write() {
                     *cur = saved;
                 }
+                crate::gesture::mark_edit(setter, p);
             }
         }
     }
@@ -708,6 +710,7 @@ fn show(ui: &mut Ui, setter: &ParamSetter, p: &AliasParams, st: &mut Ui_, live: 
             if let Ok(mut v) = l.write() {
                 *v = !on;
             }
+            crate::gesture::mark_edit(setter, p);
         }
     }
 
