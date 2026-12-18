@@ -8,7 +8,7 @@ A VST3 / CLAP / AU instrument by SpaceKidLabs, written in Rust with nih-plug.
 
 ## How it works
 
-Every note is a saw: harmonics at 1, 2, 3… times its pitch. ALIAS plays them as if through a sampler
+Every note is a stack of harmonics at 1, 2, 3… times its pitch (a saw, or one of seven other waves). ALIAS plays them as if through a sampler
 running at a low **virtual sample rate**. Any harmonic above half that rate folds back down, bouncing
 between 0 Hz and rate/2 (`x = k·f mod rate`, and above rate/2 it becomes `rate − x`). Each harmonic
 is its own sine with its own phase, so the folding never clicks. The virtual rate never goes above
@@ -27,7 +27,11 @@ Red bars landed straight, blue ones bounced back off a wall.
 - **Tilt** (bright ↔ dark), **Spread** (harmonics panned apart), a **low-pass** filter, an ADSR,
   **Glide**, and **Poly / Mono / Legato**.
 - **MTS-ESP**: notes follow an MTS-ESP master's tuning.
-- 12 factory presets, your own presets (Save), Random, and a fully resizable window (drag the corner).
+- **Eight waves**: SAW, SQUARE, TRIANGLE, PULSE, ORGAN, OCTAVES, HOLLOW, or DRAWN (draw your own harmonics).
+- **FX tab**: five slots for DIODE, PHASER, CHORUS, DELAY and REVERB, empty by default.
+- **MOD tab**: LFO, ENV, STEPS, RANDOM, VELOCITY, KEY, WHEEL and PRESSURE on any knob.
+- 21 factory presets, your own presets (Save), Random (with locks for the FX and MOD tabs), and a
+  fully resizable window (drag the corner).
 
 ## Build
 
