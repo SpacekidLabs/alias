@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.2 (2026-12-23)
+
+A fix for the preset list. The sound is the same.
 
 - The × beside one of your presets in the preset list deletes it. Before, it loaded that preset and deleted nothing (#21).
 
