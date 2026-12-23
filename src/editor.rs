@@ -927,9 +927,10 @@ fn preset_menu(
         let (col, row) = (j / per_col, j % per_col);
         let r = Rect::from_min_size(mine.min + vec2(6. + w * col as f32, 28. + 26. * row as f32), vec2(w - 12., 26.));
         let x = Rect::from_min_size(r.right_top() - vec2(26., 0.), vec2(26., 26.));
-        let x_resp = ui.interact(x, Id::new("preset-del").with(first + j), Sense::click());
+        // The row first: egui gives a click to the later of two that overlap, so the × must be last.
         let resp = ui.interact(r, Id::new("preset-row").with(i), Sense::click());
-        if resp.hovered() || Some(i) == index {
+        let x_resp = ui.interact(x, Id::new("preset-del").with(first + j), Sense::click());
+        if resp.hovered() || x_resp.hovered() || Some(i) == index {
             painter.rect_filled(r, 8, if Some(i) == index { BLUE } else { HOVER });
         }
         let (name, _) = fit(ui, &u.name, r.width() - 40.);
@@ -1032,5 +1033,87 @@ mod tests {
         assert_eq!(grid_step(745., 8.), 100.);
         assert_eq!(grid_step(2200., 8.), 500.);
         assert_eq!(grid_step(60., 8.), 10.);
+    }
+
+    /// Counts the edits the host would see.
+    #[derive(Default)]
+    struct Host(std::sync::atomic::AtomicUsize);
+    impl GuiContext for Host {
+        fn plugin_api(&self) -> PluginApi {
+            PluginApi::Vst3
+        }
+        fn request_resize(&self) -> bool {
+            true
+        }
+        unsafe fn raw_begin_set_parameter(&self, _: ParamPtr) {}
+        unsafe fn raw_set_parameter_normalized(&self, _: ParamPtr, _: f32) {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+        unsafe fn raw_end_set_parameter(&self, _: ParamPtr) {}
+        fn get_state(&self) -> PluginState {
+            unimplemented!()
+        }
+        fn set_state(&self, _: PluginState) {}
+    }
+
+    /// Opens the preset list with two presets of your own, Mine and Other, and clicks `dx` from
+    /// the right end of Mine's row. Returns the presets left, the edits the host saw, the loaded
+    /// preset's name before and after, and whether the list is still open.
+    fn click_in_mine(tag: &str, dx: f32) -> (Vec<String>, usize, [String; 2], bool) {
+        let dir = std::env::temp_dir().join(format!("alias-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut library = Library::at(&dir);
+        library.save("Mine", &FACTORY[2]).unwrap();
+        library.save("Other", &FACTORY[3]).unwrap();
+        let (host, p) = (Host::default(), AliasParams::default());
+        let mut st = Ui_ { library, menu: true, ..Default::default() };
+        let before = p.preset.read().unwrap().clone();
+        let ctx = Context::default();
+        style(&ctx);
+        let name = Rect::from_min_size(pos2(300., 36.), vec2(230., 32.));
+        // Yours: right of the factory columns, under its label.
+        let list_w = 210. * FACTORY.len().div_ceil(FACTORY_ROWS) as f32;
+        let at = name.left_bottom() + vec2(-40. + list_w + 8. + 6. + 198. - dx, 10. + 28. + 13.);
+        let press = |pressed| Event::PointerButton { pos: at, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        let mut t = 0.;
+        for events in [vec![], vec![], vec![Event::PointerMoved(at)], vec![press(true)], vec![press(false)], vec![]] {
+            if !st.menu {
+                break;
+            }
+            t += 0.4;
+            let input = RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(WIDTH, HEIGHT))), time: Some(t), events, ..Default::default() };
+            let _ = ctx.run(input, |ctx| {
+                CentralPanel::default().show(ctx, |ui| {
+                    let setter = ParamSetter::new(&host);
+                    let load = |st: &Ui_, i: usize| {
+                        let (u, _) = &st.library.entries[i - FACTORY.len()];
+                        presets::apply_named(&setter, &p, &u.values, &u.name);
+                    };
+                    preset_menu(ui, &mut st, name, Some(0), None, &load);
+                });
+            });
+        }
+        let left = st.library.entries.iter().map(|(u, _)| u.name.clone()).collect();
+        let _ = std::fs::remove_dir_all(&dir);
+        let after = p.preset.read().unwrap().clone();
+        (left, host.0.load(std::sync::atomic::Ordering::Relaxed), [before, after], st.menu)
+    }
+
+    #[test]
+    fn the_cross_deletes_and_does_not_load() {
+        let (left, edits, [before, after], open) = click_in_mine("cross", 13.);
+        assert_eq!(left, ["Other"]);
+        assert_eq!(edits, 0, "it loaded a preset");
+        assert_eq!(after, before);
+        assert!(open, "the list stays open");
+    }
+
+    #[test]
+    fn the_name_loads_and_does_not_delete() {
+        let (left, edits, [_, after], open) = click_in_mine("name", 150.);
+        assert_eq!(left, ["Mine", "Other"]);
+        assert!(edits > 0, "it loaded nothing");
+        assert_eq!(after, "Mine");
+        assert!(!open, "the list closes");
     }
 }

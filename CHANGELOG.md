@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The × beside one of your presets in the preset list deletes it. Before, it loaded that preset and deleted nothing (#21).
+
 ## 0.3.1 (2026-12-22)
 
 Fixes for the AU (Logic Pro, GarageBand, Ableton Live). The sound is the same.
